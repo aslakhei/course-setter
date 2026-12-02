@@ -14,6 +14,7 @@ import {
   deleteSpecial,
   type EventDoc,
   fieldValues,
+  fitCourse,
   fitImages,
   layoutFor,
   moveControl,
@@ -609,6 +610,7 @@ function Editor({
               setPrint(printCourse, changePaper(doc, printCourse, event.name, printSettings, paper, orientation))
             }
             onScale={printScale => edit(changePrintSize(doc, printCourse.id, event.name, { printScale }))}
+            onFit={() => edit(fitCourse(doc, printCourse.id, event.name, printSettings))}
             onCellSize={descriptionCellSize => edit(changePrintSize(doc, printCourse.id, event.name, { descriptionCellSize }))}
             onDescriptions={show => setPrint(printCourse, showDescriptions(doc, printCourse, event.name, printSettings, show))}
             numberOutline={doc.numberOutline === true}

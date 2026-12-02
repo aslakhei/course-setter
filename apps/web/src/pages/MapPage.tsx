@@ -13,6 +13,7 @@ import {
   useDeleteMapVersion,
   useMaps,
   useMapVersion,
+  useRenameMap,
   useSetMapDetails,
   useTilesUrl,
 } from '../lib/maps.ts'
@@ -56,7 +57,7 @@ export function MapPage() {
         <Link to=".." relative="path" className="text-[13px]">
           {t('maps.backToMaps')}
         </Link>
-        <h2 className="m-0 text-base font-semibold">{map.name}</h2>
+        <MapName map={map} clubId={club.id} isAdmin={isAdmin} />
         <label htmlFor="map-version" className="sr-only">
           {t('maps.versionLabel')}
         </label>
@@ -109,6 +110,56 @@ export function MapPage() {
         <Loading label={t('common.loading')} />
       )}
     </main>
+  )
+}
+
+/** The map's name; admins rename it in place. */
+function MapName({ map, clubId, isAdmin }: { map: ClubMap; clubId: string; isAdmin: boolean }) {
+  const { t } = useTranslation()
+  const rename = useRenameMap(clubId)
+  const [draft, setDraft] = useState<string | null>(null)
+  if (draft === null) {
+    return (
+      <>
+        <h2 className="m-0 text-base font-semibold">{map.name}</h2>
+        {isAdmin && (
+          <Button size="sm" onClick={() => setDraft(map.name)}>
+            {t('maps.rename')}
+          </Button>
+        )}
+      </>
+    )
+  }
+  const name = draft.trim()
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (name === '' || name === map.name) return setDraft(null)
+    rename.mutate({ mapId: map.id, name }, { onSuccess: () => setDraft(null) })
+  }
+  return (
+    <form onSubmit={submit} className="flex items-center gap-2">
+      <label htmlFor="map-rename" className="sr-only">
+        {t('maps.upload.name')}
+      </label>
+      <input
+        id="map-rename"
+        className={`${fieldClass} w-64`}
+        value={draft}
+        maxLength={100}
+        required
+        // biome-ignore lint/a11y/noAutofocus: the field opens on the admin's click
+        autoFocus
+        onChange={e => setDraft(e.target.value)}
+        onKeyDown={e => e.key === 'Escape' && setDraft(null)}
+      />
+      <Button type="submit" size="sm" variant="primary" disabled={rename.isPending || name === ''}>
+        {t('common.save')}
+      </Button>
+      <Button size="sm" onClick={() => setDraft(null)}>
+        {t('maps.details.cancel')}
+      </Button>
+      {rename.isError && <ErrorMessage>{t('common.error')}</ErrorMessage>}
+    </form>
   )
 }
 

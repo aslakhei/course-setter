@@ -63,3 +63,11 @@ export function groundRing(course: Course, settings: PrintSettings, box: Bounds)
     [box.minX, box.minY],
   ])
 }
+
+/** A scale typed as "12500", "12 500" or "1:12 500": its denominator, or null when it is not one from 500 to 100 000. */
+export function parseScale(text: string): number | null {
+  const digits = text.replace(/^\s*1\s*:/, '').replace(/\s/g, '')
+  if (!/^\d+$/.test(digits)) return null
+  const scale = Number(digits)
+  return scale >= 500 && scale <= 100000 ? scale : null
+}

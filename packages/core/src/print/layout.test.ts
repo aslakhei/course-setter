@@ -12,11 +12,14 @@ import {
 } from '../course/doc.ts'
 import { testEvent } from '../course/test-doc.ts'
 import { allControlsSheet } from '../descriptions/sheet.ts'
-import type { Primitive } from '../render/primitives.ts'
+import { type Primitive, primitivesBounds } from '../render/primitives.ts'
 import {
   changePaper,
   changePrintSize,
   defaultPrintSettings,
+  FIT_PADDING,
+  FIT_STEP,
+  fitCourse,
   pageGroundArea,
   pagePosition,
   pageSize,
@@ -220,6 +223,72 @@ describe('changePrintSize', () => {
     const course = courseById(changePrintSize(kilometre(), 'K', 'Test', { printScale: 5000 }), 'K')
     expect(course.printScale).toBe(5000)
     expect(course).not.toHaveProperty('print')
+  })
+})
+
+describe('fitCourse', () => {
+  /** A course whose two controls lie `km` apart east-west, printed at `scale`. */
+  function long(km: number, scale = 10000): EventDoc {
+    let doc = emptyDoc(scale)
+    doc = addControl(doc, { id: 'a', kind: 'control', position: [1000, 2000] })
+    doc = addControl(doc, { id: 'b', kind: 'control', position: [1000 + km * 1000, 2000] })
+    doc = addCourse(doc, { id: 'K', name: 'Km', printScale: scale })
+    doc = insertCourseControl(doc, 'K', 'a')
+    return insertCourseControl(doc, 'K', 'b')
+  }
+  /** Whether the course's drawing lies inside the map area with FIT_PADDING round it. */
+  const fits = (doc: EventDoc, s: PrintSettings) => {
+    const page = printPage(doc, courseById(doc, 'K'), 'Test', s)
+    const b = primitivesBounds(page.course)
+    const a = page.mapArea
+    const pad = FIT_PADDING - 1e-6
+    return !!b && b.minX >= a.minX + pad && b.maxX <= a.maxX - pad && b.minY >= a.minY + pad && b.maxY <= a.maxY - pad
+  }
+  const fitted = (doc: EventDoc, s = settings({ center: [0, 0] })) => {
+    const next = fitCourse(doc, 'K', 'Test', s)
+    return { doc: next, course: courseById(next, 'K'), settings: courseById(next, 'K').print as PrintSettings }
+  }
+
+  it('centres a course that fits and keeps its scale', () => {
+    const { course, settings: s, doc } = fitted(long(1))
+    expect(course.printScale).toBe(10000)
+    expect(s.paper).toBe('A4')
+    expect(fits(doc, s)).toBe(true)
+    expect(s.center[0]).toBeCloseTo(1500, -1)
+    expect(s.center[1]).toBeCloseTo(2000, -1)
+  })
+
+  it('makes the scale smaller in steps until the course fits, and no further', () => {
+    // 3 km at 1:10 000 is 300 mm: too wide for the 190 mm left on A4 portrait.
+    const { course, settings: s, doc } = fitted(long(3))
+    expect(course.printScale % FIT_STEP).toBe(0)
+    expect(course.printScale).toBeGreaterThan(15000)
+    expect(fits(doc, s)).toBe(true)
+    const tighter = { ...doc, courses: doc.courses.map(c => ({ ...c, printScale: course.printScale - FIT_STEP })) }
+    const page = printPage(tighter, courseById(tighter, 'K'), 'Test', s)
+    const b = primitivesBounds(page.course)
+    expect(b && b.maxX - b.minX).toBeGreaterThan(page.mapArea.maxX - page.mapArea.minX - 2 * FIT_PADDING)
+  })
+
+  it('never makes the scale larger', () => {
+    expect(fitted(long(0.2, 15000)).course.printScale).toBe(15000)
+  })
+
+  it('centres the course in the part of the map area bands leave free', () => {
+    const header = { id: 'h', kind: 'shape', shape: 'rect', anchor: 'tl', offset: [0, 0], stretch: [0, 0], size: [1, 40], pushMap: true }
+    const doc = { ...long(1), printLayout: { elements: [header] } } as EventDoc
+    const { settings: s, doc: next } = fitted(doc)
+    const page = printPage(next, courseById(next, 'K'), 'Test', s)
+    const b = primitivesBounds(page.course)
+    // The header reaches 40 mm down from the page's top edge.
+    expect(page.mapArea.maxY).toBeCloseTo(297 - 40, 6)
+    expect(b && (b.minY + b.maxY) / 2).toBeCloseTo((page.mapArea.minY + page.mapArea.maxY) / 2, 6)
+    expect(fits(next, s)).toBe(true)
+  })
+
+  it('leaves a course with nothing to print as it is', () => {
+    const doc = addCourse(emptyDoc(10000), { id: 'K', name: 'Empty', printScale: 10000 })
+    expect(fitCourse(doc, 'K', 'Test', settings())).toBe(doc)
   })
 })
 

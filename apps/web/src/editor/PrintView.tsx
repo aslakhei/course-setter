@@ -24,7 +24,7 @@ import { saveFile } from '../lib/download.ts'
 import { downloadUrl, type ExportSummary, isPending, useExports, useRequestExport } from '../lib/exports.ts'
 import { formatScale } from '../lib/format.ts'
 import { formatKm } from './CoursePanel.tsx'
-import { CELL_SIZES, formatPaper, PRINT_SCALES } from './print.ts'
+import { CELL_SIZES, formatPaper, PRINT_SCALES, parseScale } from './print.ts'
 import type { SaveStatus } from './useAutosave.ts'
 
 export function Segmented<T extends string>({
@@ -65,6 +65,7 @@ export function PrintToolbar({
   onCourse,
   onPaper,
   onScale,
+  onFit,
   onCellSize,
   onDescriptions,
   numberOutline,
@@ -81,6 +82,8 @@ export function PrintToolbar({
   onCourse: (courseId: string) => void
   onPaper: (paper: Paper, orientation: Orientation) => void
   onScale: (scale: number) => void
+  /** Centre the page on the course and make the scale smaller if it does not fit. */
+  onFit: () => void
   onCellSize: (size: number) => void
   onDescriptions: (show: boolean) => void
   /** A white outline round the control numbers, on every course. */
@@ -146,19 +149,10 @@ export function PrintToolbar({
       <label htmlFor="print-scale" className="text-[13px] text-muted">
         {t('print.scale')}
       </label>
-      <select
-        id="print-scale"
-        className={fieldClass}
-        value={course.printScale}
-        title={t('print.scaleHelp')}
-        onChange={e => onScale(Number(e.target.value))}
-      >
-        {scales.map(s => (
-          <option key={s} value={s}>
-            {formatScale(s)}
-          </option>
-        ))}
-      </select>
+      <ScaleField scale={course.printScale} scales={scales} onScale={onScale} />
+      <Button size="sm" onClick={onFit} title={t('print.fitHelp')}>
+        {t('print.fit')}
+      </Button>
       <label htmlFor="print-cell-size" className="text-[13px] text-muted">
         {t('print.cellSize')}
       </label>
@@ -199,6 +193,59 @@ export function PrintToolbar({
       <span className="grow" />
       <span className="text-[13px] text-muted">{mode === 'layout' ? t('layout.hint') : t('print.hint')}</span>
     </div>
+  )
+}
+
+const OTHER_SCALE = 'other'
+
+/** The print scale: one of the usual ones from a list, or any other typed in. */
+function ScaleField({ scale, scales, onScale }: { scale: number; scales: readonly number[]; onScale: (scale: number) => void }) {
+  const { t } = useTranslation()
+  const [typed, setTyped] = useState<string | null>(null)
+  if (typed === null) {
+    return (
+      <select
+        id="print-scale"
+        className={fieldClass}
+        value={scale}
+        title={t('print.scaleHelp')}
+        onChange={e => (e.target.value === OTHER_SCALE ? setTyped(String(scale)) : onScale(Number(e.target.value)))}
+      >
+        {scales.map(s => (
+          <option key={s} value={s}>
+            {formatScale(s)}
+          </option>
+        ))}
+        <option value={OTHER_SCALE}>{t('print.otherScale')}</option>
+      </select>
+    )
+  }
+  const parsed = parseScale(typed)
+  const commit = () => {
+    if (parsed === null) return
+    setTyped(null)
+    if (parsed !== scale) onScale(parsed)
+  }
+  return (
+    <span className="flex items-center gap-1 text-[13px]">
+      1:
+      <input
+        id="print-scale"
+        className={`${fieldClass} w-20 ${parsed === null ? 'ring-1 ring-danger' : ''}`}
+        inputMode="numeric"
+        value={typed}
+        title={parsed === null ? t('print.badScale') : t('print.scaleInputHelp')}
+        aria-invalid={parsed === null}
+        // biome-ignore lint/a11y/noAutofocus: the field opens when "Other scale" is chosen
+        autoFocus
+        onChange={e => setTyped(e.target.value)}
+        onKeyDown={e => {
+          if (e.key === 'Enter') commit()
+          if (e.key === 'Escape') setTyped(null)
+        }}
+        onBlur={() => (parsed === null ? setTyped(null) : commit())}
+      />
+    </span>
   )
 }
 
