@@ -95,8 +95,16 @@ export function setControlCode(doc: EventDoc, id: string, code: number): EventDo
   return { ...doc, controls: doc.controls.map(c => (c.id === id ? { ...c, code } : c)) }
 }
 
+/** A new course, printed at the event's shared size when it has one (`printScale` otherwise). */
 export function addCourse(doc: EventDoc, { id, name, printScale }: { id: string; name: string; printScale: number }): EventDoc {
-  return { ...doc, courses: [...doc.courses, { id, name: name.trim(), controls: [], printScale, bends: {}, numberPositions: {} }] }
+  const shared = doc.print
+  const size = shared
+    ? {
+        printScale: shared.printScale,
+        ...(shared.descriptionCellSize !== undefined ? { descriptionCellSize: shared.descriptionCellSize } : {}),
+      }
+    : { printScale }
+  return { ...doc, courses: [...doc.courses, { id, name: name.trim(), controls: [], ...size, bends: {}, numberPositions: {} }] }
 }
 
 export type CourseChange = { name?: string; printScale?: number; climb?: number | null; descriptionCellSize?: number }
@@ -264,7 +272,11 @@ export function setSpecialBoundary(doc: EventDoc, id: string, boundary: Boundary
   })
 }
 
-/** How a course is printed (paper, orientation, map area centre, margin, layout); null goes back to the defaults. */
+/**
+ * How a course is printed (paper, orientation, map area centre, margin, layout); null goes back to the
+ * defaults. The first settings an event gets also become its shared page and size (courses without
+ * settings print with those), so the courses stay on one page until one is changed on its own.
+ */
 export function setPrintSettings(doc: EventDoc, courseId: string, settings: PrintSettings | null): EventDoc {
   if (settings) {
     const ok =
@@ -276,10 +288,17 @@ export function setPrintSettings(doc: EventDoc, courseId: string, settings: Prin
       settings.layout.every(e => e.at.every(Number.isFinite))
     if (!ok) throw new CourseError('invalid_print', 'Invalid print settings')
   }
-  return withCourse(doc, courseId, c => {
+  const next = withCourse(doc, courseId, c => {
     const { print: _old, ...bare } = c
     return settings ? { ...bare, print: settings } : bare
   })
+  if (!settings || doc.print) return next
+  const { paper, orientation, center, margin } = settings
+  const { printScale, descriptionCellSize } = courseById(doc, courseId)
+  return {
+    ...next,
+    print: { paper, orientation, center, margin, printScale, ...(descriptionCellSize !== undefined ? { descriptionCellSize } : {}) },
+  }
 }
 
 export function setStandard(doc: EventDoc, standard: Standard): EventDoc {

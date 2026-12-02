@@ -245,7 +245,7 @@ describe('fitCourse', () => {
     return !!b && b.minX >= a.minX + pad && b.maxX <= a.maxX - pad && b.minY >= a.minY + pad && b.maxY <= a.maxY - pad
   }
   const fitted = (doc: EventDoc, s = settings({ center: [0, 0] })) => {
-    const next = fitCourse(doc, 'K', 'Test', s)
+    const next = fitCourse(setPrintSettings(doc, 'K', s), 'K', 'Test')
     return { doc: next, course: courseById(next, 'K'), settings: courseById(next, 'K').print as PrintSettings }
   }
 
@@ -288,7 +288,7 @@ describe('fitCourse', () => {
 
   it('leaves a course with nothing to print as it is', () => {
     const doc = addCourse(emptyDoc(10000), { id: 'K', name: 'Empty', printScale: 10000 })
-    expect(fitCourse(doc, 'K', 'Test', settings())).toBe(doc)
+    expect(fitCourse(doc, 'K', 'Test')).toBe(doc)
   })
 })
 

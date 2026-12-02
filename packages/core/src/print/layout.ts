@@ -4,7 +4,9 @@
 // top; the print view shows the same layout, so what the setter sees is what is printed.
 import { type CourseChange, setPrintSettings, updateCourse } from '../course/commands.ts'
 import {
+  ALL_CONTROLS,
   type Course,
+  commonSize,
   courseById,
   DEFAULT_CELL_SIZE,
   type EventDoc,
@@ -13,10 +15,14 @@ import {
   PAPERS,
   type Paper,
   type Point,
+  type PrintPageFields,
   type PrintSettings,
+  pageOf,
+  type SharedPrint,
+  samePage,
 } from '../course/doc.ts'
 import { specialsDrawing } from '../course/specials.ts'
-import { courseDrawing, numberOutlines } from '../course/symbols.ts'
+import { allControlsDrawing, courseDrawing, numberOutlines } from '../course/symbols.ts'
 import { descriptionSheet, drawDescriptionSheet, SHEET } from '../descriptions/sheet.ts'
 import { type Bounds, type PathCommand, type Primitive, pathPoints, primitivesBounds, transformPrimitives } from '../render/primitives.ts'
 import type { FontId } from '../text/fonts.ts'
@@ -114,18 +120,75 @@ function covered(primitives: Primitive[], box: Bounds): number {
   return n
 }
 
+/** What a course draws (its symbols and special symbols) in ground metres, or null when it draws nothing. */
+function groundBounds(doc: EventDoc, course: Course): Bounds | null {
+  const drawing =
+    course.id === ALL_CONTROLS
+      ? allControlsDrawing(doc, course.printScale)
+      : [...courseDrawing(doc, course), ...specialsDrawing(doc, course.id, course.printScale)]
+  const b = primitivesBounds(drawing)
+  const m = (v: number) => (v * course.printScale) / 1000
+  return b && { minX: m(b.minX), minY: m(b.minY), maxX: m(b.maxX), maxY: m(b.maxY) }
+}
+
+const union = (boxes: (Bounds | null)[]): Bounds | null =>
+  boxes.reduce<Bounds | null>(
+    (u, b) =>
+      !b
+        ? u
+        : !u
+          ? b
+          : {
+              minX: Math.min(u.minX, b.minX),
+              minY: Math.min(u.minY, b.minY),
+              maxX: Math.max(u.maxX, b.maxX),
+              maxY: Math.max(u.maxY, b.maxY),
+            },
+    null,
+  )
+
 /**
- * Print settings for a course that has none: A4, the map area centred on the course (on `fallback` for
- * an empty course), portrait or landscape after the course's shape, and the description sheet in the
- * corner of the map area where it covers the least of the course.
+ * The page of an event that has not placed one: A4, the map area centred on all its courses together
+ * (on every control when no course has any; on `fallback` when there are none), portrait or
+ * landscape after their shape.
+ */
+export function defaultPage(doc: EventDoc, fallback: Point = [0, 0]): PrintPageFields {
+  const b = union(doc.courses.map(c => groundBounds(doc, c))) ?? groundBounds(doc, courseById(doc, ALL_CONTROLS))
+  const center: Point = b ? [(b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2] : fallback
+  const orientation: Orientation = b && b.maxX - b.minX > b.maxY - b.minY ? 'landscape' : 'portrait'
+  return { paper: DEFAULT_PAPER, orientation, center, margin: DEFAULT_MARGIN }
+}
+
+/** The event's shared page and size: its own, or worked out from its courses. */
+export function sharedPrintOf(doc: EventDoc, fallback?: Point): SharedPrint {
+  if (doc.print) return doc.print
+  const size = commonSize(doc) ?? { printScale: courseById(doc, ALL_CONTROLS).printScale }
+  return { ...defaultPage(doc, fallback), ...size }
+}
+
+/** The event with its shared page and size written down, so that changes can start from them. */
+export function withSharedPrint(doc: EventDoc, fallback?: Point): EventDoc {
+  return doc.print ? doc : { ...doc, print: sharedPrintOf(doc, fallback) }
+}
+
+/** Whether a course prints the event's shared page (its own is the same, or it has none). */
+export function followsPage(doc: EventDoc, course: Course): boolean {
+  return !course.print || !doc.print || samePage(course.print, doc.print)
+}
+
+/** Whether a course prints at the event's shared scale and description size. */
+export function followsSize(doc: EventDoc, course: Course): boolean {
+  if (!doc.print) return true
+  const cells = (c: { descriptionCellSize?: number | undefined }) => c.descriptionCellSize ?? DEFAULT_CELL_SIZE
+  return course.printScale === doc.print.printScale && cells(course) === cells(doc.print)
+}
+
+/**
+ * Print settings for a course that has none: the event's shared page (see defaultPage when it has
+ * none), with the description sheet in the corner of the map area where it covers the least of the course.
  */
 export function defaultPrintSettings(doc: EventDoc, course: Course, title: string, fallback: Point = [0, 0]): PrintSettings {
-  const drawing = [...courseDrawing(doc, course), ...specialsDrawing(doc, course.id, course.printScale)]
-  const b = primitivesBounds(drawing)
-  const mm = (v: number) => (v * course.printScale) / 1000
-  const center: Point = b ? [mm((b.minX + b.maxX) / 2), mm((b.minY + b.maxY) / 2)] : fallback
-  const orientation: Orientation = b && b.maxX - b.minX > b.maxY - b.minY ? 'landscape' : 'portrait'
-  const settings: PrintSettings = { paper: DEFAULT_PAPER, orientation, center, margin: DEFAULT_MARGIN, layout: [] }
+  const settings: PrintSettings = { ...pageOf(sharedPrintOf(doc, fallback)), layout: [] }
   return { ...settings, layout: [{ kind: 'descriptions', at: bestCorner(doc, course, title, settings) }] }
 }
 
@@ -157,7 +220,7 @@ function bestCorner(doc: EventDoc, course: Course, title: string, settings: Prin
   return [best[0] + sheet.pad, size[1] - best[1] + sheet.pad]
 }
 
-/** The settings a course prints with: its own, or the defaults. */
+/** The settings a course prints with: its own, or the event's shared page with the sheet in its best corner. */
 export function printSettingsOf(doc: EventDoc, course: Course, title: string, fallback?: Point): PrintSettings {
   return course.print ?? defaultPrintSettings(doc, course, title, fallback)
 }
@@ -346,28 +409,120 @@ export const FIT_STEP = 500
 export const FIT_PADDING = 5
 const MAX_PRINT_SCALE = 100000
 
+/** Whether a change is to all courses (the event's shared page and size) or to one course only. */
+export type PrintScope = 'all' | 'course'
+export type PrintChange = Partial<PrintPageFields> & { printScale?: number; descriptionCellSize?: number }
+
+const PAGE_KEYS = ['paper', 'orientation', 'center', 'margin'] as const
+
+/** The ids of every page the event prints: its courses, and the all-controls page when it has controls. */
+const pageIds = (doc: EventDoc): string[] => [
+  ...doc.courses.map(c => c.id),
+  ...(doc.controls.length || doc.allControls ? [ALL_CONTROLS] : []),
+]
+
 /**
- * The event with a course's page centred on the course, and its scale made smaller (in steps of
- * FIT_STEP, never larger than it was) until the course with its symbols and FIT_PADDING round it fits
- * the map area left free of bands. Paper and orientation stay; the description sheet keeps its corner.
- * A course with nothing to print is left as it is.
+ * The event with a change to how a course is printed: its paper, orientation, map area centre or
+ * margin (the page), its scale or description cell size (the size). For one course, only that course
+ * changes. For all courses, the shared page and size change, and with them every course that follows
+ * them (see followsPage, followsSize) and the course the change was made on; courses that differ keep
+ * what they have. Description sheets keep their corners. `fallback` centres the page of an event
+ * without controls.
  */
-export function fitCourse(doc: EventDoc, courseId: string, title: string, settings: PrintSettings): EventDoc {
-  const before = courseById(doc, courseId)
-  const frame = mapAreaOf(pageSize(settings.paper, settings.orientation), settings.margin)
-  const area = freeArea(doc, before, title, settings)
-  const [room, roomY] = [area.maxX - area.minX - 2 * FIT_PADDING, area.maxY - area.minY - 2 * FIT_PADDING]
-  const drawingAt = (printScale: number) => {
-    const course = { ...before, printScale }
-    return primitivesBounds([...courseDrawing(doc, course), ...specialsDrawing(doc, course.id, printScale)])
+export function changePrint(
+  doc: EventDoc,
+  courseId: string,
+  title: string,
+  change: PrintChange,
+  scope: PrintScope,
+  fallback?: Point,
+): EventDoc {
+  const start = withSharedPrint(doc, fallback)
+  const page = Object.fromEntries(PAGE_KEYS.filter(k => change[k] !== undefined).map(k => [k, change[k]])) as Partial<PrintPageFields>
+  const size = {
+    ...(change.printScale !== undefined ? { printScale: change.printScale } : {}),
+    ...(change.descriptionCellSize !== undefined ? { descriptionCellSize: change.descriptionCellSize } : {}),
   }
-  const first = drawingAt(before.printScale)
-  if (!first) return doc
-  // Paper mm scale with the print scale, symbols less so: start from the scale the course's extent
-  // alone needs, then step until the symbols fit too.
-  const needed = Math.max((first.maxX - first.minX) / room, (first.maxY - first.minY) / roomY) * before.printScale
-  let printScale = Math.max(before.printScale, Math.ceil(needed / FIT_STEP) * FIT_STEP)
-  let b = drawingAt(printScale) ?? first
+  let next = start
+  for (const id of scope === 'course' ? [courseId] : pageIds(start)) {
+    const course = courseById(start, id)
+    const here = id === courseId
+    next = changeOne(next, id, title, {
+      page: here || followsPage(start, course) ? page : {},
+      size: here || followsSize(start, course) ? size : {},
+      // A course without settings of its own prints the shared page: it needs its own only for a change to it alone.
+      write: course.print !== undefined || (scope === 'course' && Object.keys(page).length > 0),
+      fallback,
+    })
+  }
+  if (scope === 'course') return next
+  const shared = start.print as SharedPrint
+  return { ...next, print: { ...shared, ...page, ...size } }
+}
+
+/** One course with a page and size change; its own settings are written when it has them or needs them. */
+function changeOne(
+  doc: EventDoc,
+  id: string,
+  title: string,
+  {
+    page,
+    size,
+    write,
+    fallback,
+  }: {
+    page: Partial<PrintPageFields>
+    size: { printScale?: number; descriptionCellSize?: number }
+    write: boolean
+    fallback?: Point | undefined
+  },
+): EventDoc {
+  const before = courseById(doc, id)
+  const settings = printSettingsOf(doc, before, title, fallback)
+  const next = Object.keys(size).length ? updateCourse(doc, id, size) : doc
+  if (!write || (!Object.keys(page).length && !Object.keys(size).length)) return next
+  const after = courseById(next, id)
+  const to = { ...settings, ...page }
+  return setPrintSettings(next, id, keepSheetPlace(next, title, { course: before, settings }, { course: after, settings: to }))
+}
+
+/**
+ * The centre and scale that fit courses on a page with these settings: centred on what they draw
+ * together, and the scale made smaller (in steps of FIT_STEP, never larger than `from`) until it all fits
+ * with FIT_PADDING round it in the map area left free of bands. Null when they draw nothing.
+ */
+function fitPage(
+  doc: EventDoc,
+  ids: string[],
+  title: string,
+  settings: PrintSettings,
+  from: number,
+): { center: Point; printScale: number } | null {
+  const courses = ids.map(id => courseById(doc, id))
+  const first = courses[0]
+  if (!first) return null
+  const frame = mapAreaOf(pageSize(settings.paper, settings.orientation), settings.margin)
+  const area = freeArea(doc, first, title, settings)
+  const [room, roomY] = [area.maxX - area.minX - 2 * FIT_PADDING, area.maxY - area.minY - 2 * FIT_PADDING]
+  // Each course's drawing in paper mm at a print scale (symbols in mm do not grow with the scale).
+  const drawingAt = (printScale: number) =>
+    union(
+      courses.map(c => {
+        const course = { ...c, printScale }
+        return primitivesBounds(
+          c.id === ALL_CONTROLS
+            ? allControlsDrawing(doc, printScale)
+            : [...courseDrawing(doc, course), ...specialsDrawing(doc, course.id, printScale)],
+        )
+      }),
+    )
+  const start = drawingAt(from)
+  if (!start) return null
+  // Paper mm scale with the print scale, symbols less so: start from the scale the extent alone
+  // needs, then step until the symbols fit too.
+  const needed = Math.max((start.maxX - start.minX) / room, (start.maxY - start.minY) / roomY) * from
+  let printScale = Math.max(from, Math.ceil(needed / FIT_STEP) * FIT_STEP)
+  let b = drawingAt(printScale) ?? start
   while (printScale < MAX_PRINT_SCALE && (b.maxX - b.minX > room || b.maxY - b.minY > roomY)) {
     printScale = Math.min(MAX_PRINT_SCALE, (Math.floor(printScale / FIT_STEP) + 1) * FIT_STEP)
     b = drawingAt(printScale) ?? b
@@ -379,10 +534,32 @@ export function fitCourse(doc: EventDoc, courseId: string, title: string, settin
     ground((b.minX + b.maxX) / 2 - ((area.minX + area.maxX) / 2 - (frame.minX + frame.maxX) / 2)),
     ground((b.minY + b.maxY) / 2 - ((area.minY + area.maxY) / 2 - (frame.minY + frame.maxY) / 2)),
   ]
-  const next = printScale === before.printScale ? doc : updateCourse(doc, courseId, { printScale })
-  const after = courseById(next, courseId)
-  const placed = { ...settings, center }
-  return setPrintSettings(next, courseId, keepSheetPlace(next, title, { course: before, settings }, { course: after, settings: placed }))
+  return { center, printScale }
+}
+
+/**
+ * The event with a page centred on what it prints, at a smaller scale if needed (see fitPage). For one
+ * course: that course. For all courses: every course that follows the shared page together, fitted on
+ * the shared page and size. Paper and orientation stay; description sheets keep their corners.
+ */
+export function fitCourse(doc: EventDoc, courseId: string, title: string, scope: PrintScope = 'course', fallback?: Point): EventDoc {
+  const start = withSharedPrint(doc, fallback)
+  const shared = start.print as SharedPrint
+  const settings = printSettingsOf(start, courseById(start, courseId), title, fallback)
+  const ids = scope === 'course' ? [courseId] : pageIds(start).filter(id => id === courseId || followsPage(start, courseById(start, id)))
+  // The all-controls page counts only when the fit is made on it: every control would make every course's page as big.
+  const fitted = ids.filter(id => id !== ALL_CONTROLS || id === courseId)
+  const from = scope === 'course' ? courseById(start, courseId).printScale : shared.printScale
+  const fit = fitPage(start, fitted, title, scope === 'course' ? settings : { ...settings, ...pageOf(shared) }, from)
+  if (!fit) return doc
+  return changePrint(
+    start,
+    courseId,
+    title,
+    { center: fit.center, ...(fit.printScale !== from ? { printScale: fit.printScale } : {}) },
+    scope,
+    fallback,
+  )
 }
 
 /**

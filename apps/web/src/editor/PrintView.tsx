@@ -24,6 +24,7 @@ import { saveFile } from '../lib/download.ts'
 import { downloadUrl, type ExportSummary, isPending, useExports, useRequestExport } from '../lib/exports.ts'
 import { formatScale } from '../lib/format.ts'
 import { formatKm } from './CoursePanel.tsx'
+import type { AppliesTo } from './layout.ts'
 import { CELL_SIZES, formatPaper, PRINT_SCALES, parseScale } from './print.ts'
 import type { SaveStatus } from './useAutosave.ts'
 
@@ -71,6 +72,11 @@ export function PrintToolbar({
   numberOutline,
   onNumberOutline,
   onReset,
+  canReset,
+  appliesTo,
+  onAppliesTo,
+  own,
+  onUseShared,
   onBack,
   mode,
   onMode,
@@ -89,7 +95,17 @@ export function PrintToolbar({
   /** A white outline round the control numbers, on every course. */
   numberOutline: boolean
   onNumberOutline: (on: boolean) => void
+  /** Put the shared page back to the defaults (centred on all courses). */
   onReset: () => void
+  /** Whether the event has a shared page to put back (not before one is placed). */
+  canReset: boolean
+  /** Whether changes go to all courses (the shared page and size) or to this course only. */
+  appliesTo: AppliesTo
+  onAppliesTo: (to: AppliesTo) => void
+  /** What the course has of its own instead of the shared page and size. */
+  own: { page: boolean; size: boolean }
+  /** Print the course with the shared page and size again. */
+  onUseShared: () => void
   onBack: () => void
   /** Placing the page on the map, or editing its layout. */
   mode: 'page' | 'layout'
@@ -130,6 +146,20 @@ export function PrintToolbar({
           </option>
         ))}
       </select>
+      <Segmented
+        name="print-applies-to"
+        label={t('layout.appliesTo')}
+        options={['all', 'course'] as const}
+        value={appliesTo}
+        text={o => (o === 'all' ? t('layout.allCourses') : t('layout.onlyCourse', { course: course.name }))}
+        onChange={onAppliesTo}
+      />
+      {(own.page || own.size) && (
+        <span className="text-[13px] text-muted" data-testid="print-own">
+          {t(own.page && own.size ? 'print.own.both' : own.page ? 'print.own.page' : 'print.own.size')}
+        </span>
+      )}
+      <span aria-hidden="true" className="h-5 w-px bg-line" />
       <Segmented
         name="print-paper"
         label={t('print.paper')}
@@ -187,9 +217,15 @@ export function PrintToolbar({
         />
         {t('print.numberOutline')}
       </label>
-      <Button size="sm" onClick={onReset} disabled={!course.print} title={t('print.resetHelp')}>
-        {t('print.reset')}
-      </Button>
+      {appliesTo === 'all' ? (
+        <Button size="sm" onClick={onReset} disabled={!canReset} title={t('print.resetHelp')}>
+          {t('print.reset')}
+        </Button>
+      ) : (
+        <Button size="sm" onClick={onUseShared} disabled={!own.page && !own.size} title={t('print.useSharedHelp')}>
+          {t('print.useShared')}
+        </Button>
+      )}
       <span className="grow" />
       <span className="text-[13px] text-muted">{mode === 'layout' ? t('layout.hint') : t('print.hint')}</span>
     </div>

@@ -462,7 +462,14 @@
     "numberOutline": "White outline on numbers",
     "numberOutlineHelp": "A thin white outline round the control numbers, so they stand out on dark or busy map. For every course.",
     "reset": "Reset page",
-    "resetHelp": "Place the page and the description sheet automatically again",
+    "resetHelp": "Centre the page on all the courses again, on the courses that share it",
+    "useShared": "Use the shared page",
+    "useSharedHelp": "Print this course on the page and at the scale the other courses share",
+    "own": {
+      "page": "This course has its own page",
+      "size": "This course has its own scale",
+      "both": "This course has its own page and scale"
+    },
     "hint": "Drag the page to choose what is printed. Drag the description sheet to a free spot.",
     "mapLabel": "Map with the printed page: drag the page or the description sheet to move it",
     "panel": "Print",

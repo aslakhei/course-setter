@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import type { EventDoc, PrintSettings } from '@course-setter/core'
+import { courseById, type EventDoc, type PrintSettings, parseDoc, printSettingsOf } from '@course-setter/core'
 import { expect, type Page, test } from '@playwright/test'
 import { admin, clubWithPdfMap, createUser, deleteUsers, pageFor, pdfMap, removeClub, type TestUser } from './users.ts'
 
@@ -41,11 +41,12 @@ async function waitChangeSaved(page: Page) {
 const widthOf = (s: PrintSettings) => (s.orientation === 'landscape' ? 1 : 0) + (s.paper === 'A3' ? 2 : 0)
 const WIDTHS = [210, 297, 297, 420]
 
-/** The print settings of a course as saved. */
+/** The print settings a course prints with, as saved: its own, or the event's shared page. */
 async function savedPrint(clubId: string, courseName: string): Promise<PrintSettings | undefined> {
   const { data } = await admin.from('events').select('doc').eq('club_id', clubId).single()
-  const doc = data?.doc as EventDoc | undefined
-  return doc?.courses.find(c => c.name === courseName)?.print
+  const doc = data?.doc ? parseDoc(data.doc, 15000) : undefined
+  const course = doc?.courses.find(c => c.name === courseName)
+  return doc && course ? printSettingsOf(doc, courseById(doc, course.id), 'Tuesday training') : undefined
 }
 
 /**
@@ -104,12 +105,31 @@ test('the print view: place the page and the description sheet, keep them, and d
   // Nothing is saved until the page is changed.
   await expect(toolbar.getByRole('button', { name: 'Reset page' })).toBeDisabled()
 
-  // A3, kept with the course (the wide course is printed landscape).
+  // A3 for all courses: they share one page (both courses together are wide: landscape).
+  await expect(toolbar.getByRole('radio', { name: 'All courses' })).toBeChecked()
   await toolbar.getByText('A3', { exact: true }).click()
   await expect(toolbar.getByRole('radio', { name: 'A3' })).toBeChecked()
   await waitChangeSaved(page)
   expect(await savedPrint(clubId, 'H21')).toMatchObject({ paper: 'A3', orientation: 'landscape' })
+  expect(await savedPrint(clubId, 'D16')).toMatchObject({ paper: 'A3', orientation: 'landscape' })
   await expect(page.getByTestId('print-page-label')).toHaveText(/^H21 · A3 landscape · 1:15\s000$/)
+  await expect(toolbar.getByRole('button', { name: 'Reset page' })).toBeEnabled()
+
+  // D16 on A4 on its own: H21 keeps A3, and D16 says it has its own page until it uses the shared one again.
+  const pageOf = toolbar.getByRole('combobox', { name: 'Page of' })
+  await pageOf.selectOption({ label: 'D16' })
+  await toolbar.getByText('Only D16', { exact: true }).click()
+  await toolbar.getByText('A4', { exact: true }).click()
+  await waitChangeSaved(page)
+  expect(await savedPrint(clubId, 'D16')).toMatchObject({ paper: 'A4' })
+  expect(await savedPrint(clubId, 'H21')).toMatchObject({ paper: 'A3' })
+  await expect(page.getByTestId('print-own')).toHaveText('This course has its own page')
+  await toolbar.getByRole('button', { name: 'Use the shared page' }).click()
+  await waitChangeSaved(page)
+  expect(await savedPrint(clubId, 'D16')).toMatchObject({ paper: 'A3' })
+  await expect(page.getByTestId('print-own')).toHaveCount(0)
+  await toolbar.getByText('All courses', { exact: true }).click()
+  await pageOf.selectOption({ label: 'H21' })
 
   // Drag the page: it shows what is under it after the move.
   const before = (await savedPrint(clubId, 'H21')) as PrintSettings
@@ -181,7 +201,6 @@ test('the print view: place the page and the description sheet, keep them, and d
   await help.close()
 
   // The page of every control: chosen like a course, its sheet can be left off, and it is kept in the event.
-  const pageOf = toolbar.getByRole('combobox', { name: 'Page of' })
   await pageOf.selectOption({ label: 'All controls' })
   await expect(page.getByTestId('print-page-label')).toHaveText(/^All controls · /)
   await toolbar.getByRole('checkbox', { name: 'Description sheet' }).uncheck()

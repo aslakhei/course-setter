@@ -6,16 +6,18 @@ import {
   applyLayout,
   type Branding,
   type Course,
-  changePaper,
-  changePrintSize,
+  changePrint,
   courseById,
-  defaultPrintSettings,
+  DEFAULT_CELL_SIZE,
+  defaultPage,
   deleteControl,
   deleteSpecial,
   type EventDoc,
   fieldValues,
   fitCourse,
   fitImages,
+  followsPage,
+  followsSize,
   layoutFor,
   moveControl,
   moveDocToVersion,
@@ -23,19 +25,23 @@ import {
   type PageContext,
   type PageElementSpec,
   type Point,
+  type PrintChange,
   type PrintLayout,
   type PrintSettings,
+  pageOf,
   pageSize,
   parseDoc,
   printPage,
   printSettingsOf,
   removeCourseControl,
   removeNode,
+  samePage,
   setNumberOutline,
   setNumberPosition,
   setPrintSettings,
   setRoute,
   setSpecialPoints,
+  sharedPrintOf,
   showDescriptions,
   specForBox,
   tokenizeLayout,
@@ -194,6 +200,7 @@ function Editor({
   )
   const printing = params.get('view') === 'print' && printCourse !== null && printSettings !== null
   const setPrint = (c: Course, settings: PrintSettings | null) => edit(setPrintSettings(doc, c.id, settings))
+  const mapCentre: Point = [(grid.extent.minX + grid.extent.maxX) / 2, (grid.extent.minY + grid.extent.maxY) / 2]
   // Layout mode (?view=print&mode=layout): the page's elements, edited on the page.
   const layoutMode = printing && params.get('mode') === 'layout'
   const [layoutSelected, setLayoutSelected] = useState<string[]>([])
@@ -291,6 +298,10 @@ function Editor({
     setLayoutNode(null)
   }, [])
   const [appliesTo, setAppliesTo] = useState<AppliesTo>('all')
+  /** A change to the shown course's page or size: for all courses, or this one only, as "Applies to" says. */
+  const changeCoursePrint = (change: PrintChange) => {
+    if (printCourse) edit(changePrint(doc, printCourse.id, event.name, change, appliesTo, mapCentre))
+  }
   useEffect(() => {
     if (!layoutMode) setPen(null)
   }, [layoutMode])
@@ -606,22 +617,31 @@ function Editor({
             course={printCourse}
             settings={printSettings}
             onCourse={courseId => dispatch({ type: 'course', courseId })}
-            onPaper={(paper, orientation) =>
-              setPrint(printCourse, changePaper(doc, printCourse, event.name, printSettings, paper, orientation))
-            }
-            onScale={printScale => edit(changePrintSize(doc, printCourse.id, event.name, { printScale }))}
-            onFit={() => edit(fitCourse(doc, printCourse.id, event.name, printSettings))}
-            onCellSize={descriptionCellSize => edit(changePrintSize(doc, printCourse.id, event.name, { descriptionCellSize }))}
+            onPaper={(paper, orientation) => changeCoursePrint({ paper, orientation })}
+            onScale={printScale => changeCoursePrint({ printScale })}
+            onFit={() => edit(fitCourse(doc, printCourse.id, event.name, appliesTo, mapCentre))}
+            onCellSize={descriptionCellSize => changeCoursePrint({ descriptionCellSize })}
             onDescriptions={show => setPrint(printCourse, showDescriptions(doc, printCourse, event.name, printSettings, show))}
             numberOutline={doc.numberOutline === true}
             onNumberOutline={on => edit(setNumberOutline(doc, on))}
-            onReset={() => {
-              // The page's placement goes back to the defaults; the course's layout changes stay.
-              const { overrides, ownLayout } = printSettings
-              if (!overrides && !ownLayout) return setPrint(printCourse, null)
-              const centre: Point = [(grid.extent.minX + grid.extent.maxX) / 2, (grid.extent.minY + grid.extent.maxY) / 2]
-              const defaults = defaultPrintSettings(doc, printCourse, event.name, centre)
-              setPrint(printCourse, { ...defaults, ...(overrides ? { overrides } : {}), ...(ownLayout ? { ownLayout } : {}) })
+            onReset={() => changeCoursePrint(defaultPage(doc, mapCentre))}
+            canReset={doc.print !== undefined}
+            appliesTo={appliesTo}
+            onAppliesTo={setAppliesTo}
+            own={{ page: !followsPage(doc, printCourse), size: !followsSize(doc, printCourse) }}
+            onUseShared={() => {
+              const { paper, orientation, center, margin, printScale, descriptionCellSize } = sharedPrintOf(doc, mapCentre)
+              const cells = { descriptionCellSize: descriptionCellSize ?? DEFAULT_CELL_SIZE }
+              edit(
+                changePrint(
+                  doc,
+                  printCourse.id,
+                  event.name,
+                  { paper, orientation, center, margin, printScale, ...cells },
+                  'course',
+                  mapCentre,
+                ),
+              )
             }}
             onBack={() => setParams({})}
             mode={layoutMode ? 'layout' : 'page'}
@@ -674,7 +694,10 @@ function Editor({
               title={event.name}
               context={pageContext}
               settings={printSettings}
-              onChange={settings => setPrint(printCourse, settings)}
+              onChange={settings =>
+                // Moving the description sheet is the course's own; moving the page goes where "Applies to" says.
+                samePage(settings, printSettings) ? setPrint(printCourse, settings) : changeCoursePrint(pageOf(settings))
+              }
               layout={layoutEditing}
             />
           ) : (

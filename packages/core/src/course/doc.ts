@@ -134,6 +134,21 @@ const printSettings = z.object({
   ownLayout: printLayoutSchema.optional(),
 })
 
+/**
+ * How every course of the event is printed unless it differs: the page (paper, orientation, the map
+ * area's centre, margin) and the size (scale, description cells). A course follows the shared page or
+ * size while its own values are the same (see print/layout.ts: followsPage, followsSize); a change
+ * for all courses changes the shared values and every course that follows them.
+ */
+const sharedPrint = z.object({
+  paper: z.enum(['A4', 'A3']),
+  orientation: z.enum(ORIENTATIONS),
+  center: point,
+  margin: z.number().min(0).max(30),
+  printScale: z.number().int().min(500).max(100000),
+  descriptionCellSize: z.number().min(5).max(7).optional(),
+})
+
 const course = z.object({
   id: z.string().min(1),
   name: z.string().trim().min(1).max(60),
@@ -181,6 +196,8 @@ export const eventDocSchema = z
     allControls: allControls.optional(),
     /** Elements on every course's printed page (titles, logos, frames …); absent: none. */
     printLayout: printLayoutSchema.optional(),
+    /** The page and size every course is printed with unless it differs; absent: worked out from the courses. */
+    print: sharedPrint.optional(),
     /** A thin white outline round the control numbers on every course (absent: none). */
     numberOutline: z.boolean().optional(),
   })
@@ -227,6 +244,9 @@ export type Course = z.infer<typeof course>
 export type Description = z.infer<typeof description>
 export type Special = z.infer<typeof special>
 export type PrintSettings = z.infer<typeof printSettings>
+export type SharedPrint = z.infer<typeof sharedPrint>
+/** The page part of print settings, shared by courses that print the same part of the map. */
+export type PrintPageFields = Pick<PrintSettings, 'paper' | 'orientation' | 'center' | 'margin'>
 export type LayoutElement = z.infer<typeof layoutElement>
 export type AllControls = z.infer<typeof allControls>
 export type EventDoc = z.infer<typeof eventDocSchema>
@@ -252,7 +272,51 @@ export function emptyDoc(mapScale: number): EventDoc {
  */
 export function parseDoc(raw: unknown, mapScale: number): EventDoc {
   const input = raw && typeof raw === 'object' ? { standard: defaultStandard(mapScale), ...upgrade(raw as RawDoc) } : raw
-  return eventDocSchema.parse(input)
+  return sharePrint(eventDocSchema.parse(input))
+}
+
+export const pageOf = ({ paper, orientation, center, margin }: PrintPageFields): PrintPageFields => ({ paper, orientation, center, margin })
+export const samePage = (a: PrintPageFields, b: PrintPageFields) =>
+  a.paper === b.paper &&
+  a.orientation === b.orientation &&
+  a.margin === b.margin &&
+  a.center[0] === b.center[0] &&
+  a.center[1] === b.center[1]
+
+/** The value most courses have (the first of equals), or undefined for none. */
+function mostCommon<T>(values: T[], same: (a: T, b: T) => boolean): T | undefined {
+  let best: T | undefined
+  let bestCount = 0
+  for (const v of values) {
+    const count = values.filter(w => same(v, w)).length
+    if (count > bestCount) [best, bestCount] = [v, count]
+  }
+  return best
+}
+
+/**
+ * The shared size of an event without one: the scale and description cells most courses have (the
+ * all-controls page counts when it has its own).
+ */
+export function commonSize(doc: EventDoc): Pick<SharedPrint, 'printScale' | 'descriptionCellSize'> | undefined {
+  const sizes = doc.courses.map(c => ({ printScale: c.printScale, descriptionCellSize: c.descriptionCellSize ?? DEFAULT_CELL_SIZE }))
+  const size = mostCommon(sizes, (a, b) => a.printScale === b.printScale && a.descriptionCellSize === b.descriptionCellSize)
+  if (!size) return undefined
+  return size.descriptionCellSize === DEFAULT_CELL_SIZE ? { printScale: size.printScale } : size
+}
+
+/**
+ * Events saved before courses shared their page: the page and size most of the placed courses have
+ * become the shared ones, so courses placed alike keep following each other and the rest keep their
+ * own. Courses never placed then follow the shared page. Events that share already are left alone.
+ */
+export function sharePrint(doc: EventDoc): EventDoc {
+  if (doc.print) return doc
+  const placed = [...doc.courses.map(c => c.print), doc.allControls?.print].filter((p): p is PrintSettings => p !== undefined)
+  const page = mostCommon(placed.map(pageOf), samePage)
+  const size = commonSize(doc)
+  if (!page || !size) return doc
+  return { ...doc, print: { ...page, ...size } }
 }
 
 type RawPoint = [number, number]
@@ -343,10 +407,14 @@ export function allControlsCourse(doc: EventDoc): Course {
     id: ALL_CONTROLS,
     name: ALL_CONTROLS_NAME,
     controls: [],
-    printScale: printScale ?? doc.courses[0]?.printScale ?? DEFAULT_PRINT_SCALE,
+    printScale: printScale ?? doc.print?.printScale ?? doc.courses[0]?.printScale ?? DEFAULT_PRINT_SCALE,
     bends: {},
     numberPositions: {},
-    ...(descriptionCellSize !== undefined ? { descriptionCellSize } : {}),
+    ...(descriptionCellSize !== undefined
+      ? { descriptionCellSize }
+      : doc.print?.descriptionCellSize !== undefined
+        ? { descriptionCellSize: doc.print.descriptionCellSize }
+        : {}),
     ...(print ? { print } : {}),
   }
 }
