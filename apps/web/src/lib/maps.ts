@@ -5,6 +5,7 @@ import type { Similarity, TileGrid, VersionLink } from '@course-setter/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from './api.ts'
 import type { Database } from './database.types.ts'
+import { eventKeys } from './events.ts'
 import { supabase } from './supabase.ts'
 
 export type MapKind = Database['public']['Enums']['map_kind']
@@ -217,7 +218,12 @@ export function useRenameMap(clubId: string) {
       const { error } = await supabase.from('maps').update({ name: name.trim() }).eq('id', mapId)
       if (error) throw new ApiError(error)
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: mapKeys.maps(clubId) }),
+    // Event lists show the map's name.
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: mapKeys.maps(clubId) }),
+        queryClient.invalidateQueries({ queryKey: eventKeys.list(clubId) }),
+      ]),
   })
 }
 

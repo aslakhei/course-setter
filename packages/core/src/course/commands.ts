@@ -107,6 +107,10 @@ export function updateCourse(doc: EventDoc, id: string, change: CourseChange): E
   }
   const cell = change.descriptionCellSize
   if (cell !== undefined && !(cell >= 5 && cell <= 7)) throw new CourseError('invalid_description', `Invalid cell size ${cell}`)
+  const scale = change.printScale
+  if (scale !== undefined && !(Number.isInteger(scale) && scale >= 500 && scale <= 100000)) {
+    throw new CourseError('invalid_print', `Invalid print scale ${scale}`)
+  }
   return withCourse(doc, id, c => ({
     ...c,
     ...(change.name !== undefined ? { name: change.name.trim() } : {}),

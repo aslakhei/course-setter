@@ -188,6 +188,8 @@ export {
   changePrintSize,
   DEFAULT_MARGIN,
   defaultPrintSettings,
+  FIT_STEP,
+  fitCourse,
   fontsOnPage,
   groundToPage,
   mapAreaOf,

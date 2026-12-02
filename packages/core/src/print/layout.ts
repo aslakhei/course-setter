@@ -341,6 +341,50 @@ export function changePaper(
   return keepSheetPlace(doc, title, { course, settings }, { course, settings: { ...settings, paper, orientation } })
 }
 
+/** Steps "fit course" takes between scales, and the room it leaves round the course on the page (mm). */
+export const FIT_STEP = 500
+export const FIT_PADDING = 5
+const MAX_PRINT_SCALE = 100000
+
+/**
+ * The event with a course's page centred on the course, and its scale made smaller (in steps of
+ * FIT_STEP, never larger than it was) until the course with its symbols and FIT_PADDING round it fits
+ * the map area left free of bands. Paper and orientation stay; the description sheet keeps its corner.
+ * A course with nothing to print is left as it is.
+ */
+export function fitCourse(doc: EventDoc, courseId: string, title: string, settings: PrintSettings): EventDoc {
+  const before = courseById(doc, courseId)
+  const frame = mapAreaOf(pageSize(settings.paper, settings.orientation), settings.margin)
+  const area = freeArea(doc, before, title, settings)
+  const [room, roomY] = [area.maxX - area.minX - 2 * FIT_PADDING, area.maxY - area.minY - 2 * FIT_PADDING]
+  const drawingAt = (printScale: number) => {
+    const course = { ...before, printScale }
+    return primitivesBounds([...courseDrawing(doc, course), ...specialsDrawing(doc, course.id, printScale)])
+  }
+  const first = drawingAt(before.printScale)
+  if (!first) return doc
+  // Paper mm scale with the print scale, symbols less so: start from the scale the course's extent
+  // alone needs, then step until the symbols fit too.
+  const needed = Math.max((first.maxX - first.minX) / room, (first.maxY - first.minY) / roomY) * before.printScale
+  let printScale = Math.max(before.printScale, Math.ceil(needed / FIT_STEP) * FIT_STEP)
+  let b = drawingAt(printScale) ?? first
+  while (printScale < MAX_PRINT_SCALE && (b.maxX - b.minX > room || b.maxY - b.minY > roomY)) {
+    printScale = Math.min(MAX_PRINT_SCALE, (Math.floor(printScale / FIT_STEP) + 1) * FIT_STEP)
+    b = drawingAt(printScale) ?? b
+  }
+  // The drawing's middle goes to the middle of the free area, which bands may have moved off the
+  // middle of the frame the page's centre is in.
+  const ground = (mm: number) => (mm * printScale) / 1000
+  const center: Point = [
+    ground((b.minX + b.maxX) / 2 - ((area.minX + area.maxX) / 2 - (frame.minX + frame.maxX) / 2)),
+    ground((b.minY + b.maxY) / 2 - ((area.minY + area.maxY) / 2 - (frame.minY + frame.maxY) / 2)),
+  ]
+  const next = printScale === before.printScale ? doc : updateCourse(doc, courseId, { printScale })
+  const after = courseById(next, courseId)
+  const placed = { ...settings, center }
+  return setPrintSettings(next, courseId, keepSheetPlace(next, title, { course: before, settings }, { course: after, settings: placed }))
+}
+
 /**
  * The event with a course printed at another scale or with another description cell size. A course
  * placed by hand keeps its page centre, and its description sheet stays in its corner.

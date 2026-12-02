@@ -9,7 +9,22 @@ import {
   printPage,
 } from '@course-setter/core'
 import { describe, expect, it } from 'vitest'
-import { dragged, grabAt, groundRing } from './print.ts'
+import { dragged, grabAt, groundRing, parseScale } from './print.ts'
+
+describe('parseScale', () => {
+  it('reads a scale typed with or without "1:" and spaces', () => {
+    expect(parseScale('12500')).toBe(12500)
+    expect(parseScale('12 500')).toBe(12500)
+    expect(parseScale('1:12 500')).toBe(12500)
+    expect(parseScale(' 1 : 7500 ')).toBe(7500)
+  })
+
+  it('refuses what is not a whole scale from 1:500 to 1:100 000', () => {
+    for (const text of ['', 'abc', '12.5', '12,500', '499', '100001', '1:', '-5000']) expect(parseScale(text)).toBeNull()
+    expect(parseScale('500')).toBe(500)
+    expect(parseScale('100000')).toBe(100000)
+  })
+})
 
 /** Two controls 1 km apart at 1:10 000; an A4 portrait page centred between them, the sheet at (20, 30) mm. */
 function setup() {

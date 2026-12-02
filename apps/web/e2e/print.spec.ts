@@ -211,4 +211,21 @@ test('the print view: place the page and the description sheet, keep them, and d
   await toolbar.getByRole('combobox', { name: 'Descriptions' }).selectOption('6.5')
   await waitChangeSaved(page)
   await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  // Any scale can be typed; it joins the list. A wrong one is not taken.
+  await toolbar.getByRole('combobox', { name: 'Scale' }).selectOption('other')
+  await toolbar.getByRole('textbox', { name: 'Scale' }).fill('1:120')
+  await toolbar.getByRole('textbox', { name: 'Scale' }).press('Enter')
+  await expect(toolbar.getByRole('textbox', { name: 'Scale' })).toHaveAttribute('aria-invalid', 'true')
+  await toolbar.getByRole('textbox', { name: 'Scale' }).fill('12 500')
+  await toolbar.getByRole('textbox', { name: 'Scale' }).press('Enter')
+  await expect(toolbar.getByRole('combobox', { name: 'Scale' })).toHaveValue('12500')
+  await expect(page.getByTestId('print-page-label')).toHaveText(/ · 1:12\s500$/)
+
+  // Fit course keeps a scale the course fits at, and centres the page on the course.
+  await toolbar.getByRole('button', { name: 'Fit course' }).click()
+  await expect(page.getByTestId('print-page-label')).toHaveText(/ · 1:12\s500$/)
+  await waitChangeSaved(page)
+  const { data: fitted } = await admin.from('events').select('doc').eq('club_id', clubId).single()
+  expect((fitted?.doc as EventDoc | undefined)?.courses.find(c => c.name === 'H21')?.printScale).toBe(12500)
 })

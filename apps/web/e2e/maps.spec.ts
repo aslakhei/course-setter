@@ -83,11 +83,20 @@ test('an admin uploads a map, it is processed and shown, and members can open it
   await adaPage.getByRole('button', { name: 'Save details' }).click()
   await expect(adaPage.getByText('Contours 2.5 m · Mapper: Ola Mapper · 2024')).toBeVisible()
 
-  // A member sees the map and opens it.
+  // The admin renames the map; the maps list follows.
+  await adaPage.getByRole('button', { name: 'Rename' }).click()
+  await adaPage.getByLabel('Map name').fill('Test forest north')
+  await adaPage.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(adaPage.getByRole('heading', { level: 2, name: 'Test forest north' })).toBeVisible()
+  await adaPage.getByRole('link', { name: 'All maps' }).click()
+  await expect(adaPage.getByRole('link', { name: 'Test forest north' })).toBeVisible()
+
+  // A member sees the map and opens it, but cannot rename it.
   const moPage = await pageFor(browser, mo)
   await moPage.goto(`/clubs/${clubId}/maps`)
-  await moPage.getByRole('link', { name: 'Test forest' }).click()
+  await moPage.getByRole('link', { name: 'Test forest north' }).click()
   await expect.poll(() => inkedPixels(moPage), { timeout: 30_000 }).toBeGreaterThan(20)
+  await expect(moPage.getByRole('button', { name: 'Rename' })).toHaveCount(0)
   await expect(moPage.getByRole('button', { name: 'Delete version' })).toHaveCount(0)
   await expect(moPage.getByText('Contours 2.5 m · Mapper: Ola Mapper · 2024')).toBeVisible()
   await expect(moPage.getByRole('button', { name: 'Edit details' })).toHaveCount(0)
