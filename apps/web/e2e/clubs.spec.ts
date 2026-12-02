@@ -67,3 +67,55 @@ test('an invite link asks visitors who are not signed in to sign in first', asyn
   await expect(page.getByText('You have been invited to join a club on Course setter.', { exact: false })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible()
 })
+
+// A logo of a big green square and a smaller yellow one on white.
+const LOGO = Buffer.from(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect width="200" height="100" fill="#ffffff"/><rect x="10" y="10" width="80" height="80" fill="#1f5a3a"/><rect x="120" y="30" width="40" height="40" fill="#e8b923"/></svg>',
+)
+const logoClubName = `E2E logo club ${randomUUID().slice(0, 8)}`
+
+test.afterAll(async () => {
+  const { data: club } = await admin.from('clubs').select('id').eq('name', logoClubName).maybeSingle()
+  if (!club) return
+  const { data: assets } = await admin.from('layout_assets').select('original_path, preview_path').eq('club_id', club.id)
+  const paths = (assets ?? []).flatMap(a => [a.original_path, ...(a.preview_path ? [a.preview_path] : [])])
+  if (paths.length) await admin.storage.from('layout-assets').remove(paths)
+  await admin.from('clubs').delete().eq('id', club.id)
+})
+
+/** How far apart two #rrggbb colours are. */
+const colourDistance = (a: string, b: string) => {
+  const rgb = (c: string) => [1, 3, 5].map(i => Number.parseInt(c.slice(i, i + 2), 16))
+  const [x, y] = [rgb(a), rgb(b)]
+  return Math.hypot(...x.map((v, i) => v - (y[i] ?? 0)))
+}
+
+test('a new club gets its logo, and club colours chosen from the logo', async ({ browser }) => {
+  test.setTimeout(150_000)
+  const ada = await createUser('Ada Admin')
+  users.push(ada)
+  const page = await pageFor(browser, ada)
+  await page.goto('/')
+  await page.getByLabel('Club name').fill(logoClubName)
+  await page.getByLabel('Logo (optional)').setInputFiles({ name: 'Logo.svg', mimeType: 'image/svg+xml', buffer: LOGO })
+
+  // The logo's two colours are offered, the bigger one first; the yellow one is chosen first.
+  const offered = page.getByRole('group', { name: 'Club colours from the logo' }).getByRole('button')
+  await expect(offered).toHaveCount(2)
+  const [green, yellow] = await offered.evaluateAll(buttons => buttons.map(b => b.getAttribute('title') ?? ''))
+  expect(colourDistance(green ?? '', '#1f5a3a')).toBeLessThan(12)
+  expect(colourDistance(yellow ?? '', '#e8b923')).toBeLessThan(12)
+  await offered.nth(1).click()
+  await offered.nth(0).click()
+  await expect(offered.nth(1)).toHaveAttribute('aria-pressed', 'true')
+  await expect(offered.nth(1)).toHaveText('1')
+  await expect(offered.nth(0)).toHaveText('2')
+
+  await page.getByRole('button', { name: 'Create club' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: logoClubName })).toBeVisible({ timeout: 120_000 })
+  const { data: club } = await admin.from('clubs').select('logo_asset_id, colour, colour2, colour3').eq('name', logoClubName).single()
+  expect(club).toMatchObject({ colour: yellow, colour2: green, colour3: null })
+  expect(club?.logo_asset_id).toBeTruthy()
+  // The club mark shows the logo.
+  await expect(page.getByTestId('club-mark').locator('img')).toBeVisible()
+})

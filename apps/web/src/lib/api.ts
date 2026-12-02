@@ -140,29 +140,25 @@ export function useInviteInfo(token: string) {
   })
 }
 
-export function useCreateClub() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: async (name: string) => check(await supabase.rpc('create_club', { club_name: name })),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['my-clubs'] }),
-  })
-}
+export type ClubBranding = { logoAssetId: string | null; colour: string | null; colour2: string | null; colour3: string | null }
 
 /** Set the club's logo and (up to three) colours (admins); null clears one. */
+export async function setBranding(clubId: string, b: ClubBranding): Promise<void> {
+  check(
+    await supabase.rpc('set_club_branding', {
+      club: clubId,
+      ...(b.logoAssetId ? { logo_asset_id: b.logoAssetId } : {}),
+      ...(b.colour ? { colour: b.colour } : {}),
+      ...(b.colour2 ? { colour2: b.colour2 } : {}),
+      ...(b.colour3 ? { colour3: b.colour3 } : {}),
+    }),
+  )
+}
+
 export function useSetBranding(clubId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (b: { logoAssetId: string | null; colour: string | null; colour2: string | null; colour3: string | null }) => {
-      check(
-        await supabase.rpc('set_club_branding', {
-          club: clubId,
-          ...(b.logoAssetId ? { logo_asset_id: b.logoAssetId } : {}),
-          ...(b.colour ? { colour: b.colour } : {}),
-          ...(b.colour2 ? { colour2: b.colour2 } : {}),
-          ...(b.colour3 ? { colour3: b.colour3 } : {}),
-        }),
-      )
-    },
+    mutationFn: (b: ClubBranding) => setBranding(clubId, b),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: keys.club(clubId) })
       // The club mark in the club list shows the logo.

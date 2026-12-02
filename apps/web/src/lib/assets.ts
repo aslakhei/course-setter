@@ -121,28 +121,43 @@ export function useLibrary(scope: AssetScope) {
   })
 }
 
-/** Add an image to a scope: reserve it, upload the file to its path, queue the check. */
+/** Add an image to a scope: reserve it, upload the file to its path, queue the check. Gives its id. */
+export async function uploadAsset(scope: AssetScope, file: File, name: string): Promise<string> {
+  const kind = assetKindOf(file.name)
+  if (!kind) throw new Error('unsupported file type')
+  const started = await supabase.rpc('start_asset_upload', {
+    scope: scope.scope,
+    asset_name: name.trim(),
+    kind,
+    ...(scope.scope === 'club' ? { club: scope.clubId } : scope.scope === 'event' ? { event: scope.eventId } : {}),
+  })
+  if (started.error) throw new ApiError(started.error)
+  const reserved = started.data[0]
+  if (!reserved) throw new Error('start_asset_upload returned nothing')
+  const uploaded = await supabase.storage.from('layout-assets').upload(reserved.upload_path, file, { contentType: CONTENT_TYPES[kind] })
+  if (uploaded.error) throw new Error(uploaded.error.message)
+  const finished = await supabase.rpc('finish_asset_upload', { asset_id: reserved.asset_id })
+  if (finished.error) throw new ApiError(finished.error)
+  return reserved.asset_id
+}
+
+/** Wait for the worker to check an uploaded image: true once it is ready, false when it failed or took too long. */
+export async function waitUntilReady(assetId: string, timeoutMs = 90_000, everyMs = 1500): Promise<boolean> {
+  const until = Date.now() + timeoutMs
+  while (Date.now() < until) {
+    const { data, error } = await supabase.from('layout_assets').select('status').eq('id', assetId).maybeSingle()
+    if (error) throw new ApiError(error)
+    if (!data || data.status === 'failed') return false
+    if (data.status === 'ready') return true
+    await new Promise(resolve => setTimeout(resolve, everyMs))
+  }
+  return false
+}
+
 export function useUploadAsset(scope: AssetScope) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async ({ file, name }: { file: File; name: string }): Promise<string> => {
-      const kind = assetKindOf(file.name)
-      if (!kind) throw new Error('unsupported file type')
-      const started = await supabase.rpc('start_asset_upload', {
-        scope: scope.scope,
-        asset_name: name.trim(),
-        kind,
-        ...(scope.scope === 'club' ? { club: scope.clubId } : scope.scope === 'event' ? { event: scope.eventId } : {}),
-      })
-      if (started.error) throw new ApiError(started.error)
-      const reserved = started.data[0]
-      if (!reserved) throw new Error('start_asset_upload returned nothing')
-      const uploaded = await supabase.storage.from('layout-assets').upload(reserved.upload_path, file, { contentType: CONTENT_TYPES[kind] })
-      if (uploaded.error) throw new Error(uploaded.error.message)
-      const finished = await supabase.rpc('finish_asset_upload', { asset_id: reserved.asset_id })
-      if (finished.error) throw new ApiError(finished.error)
-      return reserved.asset_id
-    },
+    mutationFn: ({ file, name }: { file: File; name: string }): Promise<string> => uploadAsset(scope, file, name),
     onSettled: () => queryClient.invalidateQueries({ queryKey: assetKeys.library(scope) }),
   })
 }

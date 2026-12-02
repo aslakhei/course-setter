@@ -38,6 +38,16 @@
     "createHelp": "You become the club's first admin and can invite the other members.",
     "nameLabel": "Club name",
     "create": "Create club",
+    "creating": "Creating the club…",
+    "addingLogo": "Adding the logo…",
+    "logoLabel": "Logo (optional)",
+    "logoHelp": "PNG, JPEG, SVG or PDF, up to 5 MB. It goes into the club images, and print templates show it.",
+    "coloursFromLogo": "Club colours from the logo",
+    "coloursHelp": "Choose up to three, in order. You can change them later in the club's settings.",
+    "colourChosen": "{{colour}}, club colour {{place}}",
+    "noLogoColours": "No colours could be read from this logo. Set them later in the club's settings.",
+    "logoFailed": "The club was made, but the logo could not be added. Add it in the club's settings.",
+    "openSettings": "Open the settings",
     "open": "Open"
   },
   "club": {
