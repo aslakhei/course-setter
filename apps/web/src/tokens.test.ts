@@ -14,6 +14,9 @@ function tokens(): Map<string, { light: string; dark: string }> {
   for (const m of css.matchAll(/--([a-z0-9-]+):\s*light-dark\((#[0-9a-f]{6}),\s*(#[0-9a-f]{6})\)/gi)) {
     found.set(m[1] as string, { light: m[2] as string, dark: m[3] as string })
   }
+  // The same in both themes.
+  for (const m of css.matchAll(/--([a-z0-9-]+):\s*(#[0-9a-f]{6});/gi))
+    found.set(m[1] as string, { light: m[2] as string, dark: m[2] as string })
   return found
 }
 
@@ -37,6 +40,7 @@ describe('theme tokens', () => {
     ['info', ['surface', 'select'], 4.5],
     ['success', ['surface'], 4.5],
     ['course', ['surface', 'subtle', 'brand-50'], 3],
+    ['on-hero', ['hero-from', 'hero-to'], 4.5],
     ['avatar-1-ink', ['avatar-1'], 4.5],
     ['avatar-2-ink', ['avatar-2'], 4.5],
     ['avatar-3-ink', ['avatar-3'], 4.5],

@@ -22,12 +22,11 @@ test('a visitor reads what the app is and how it works before signing in', async
   await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible()
 })
 
-test('help is in the account menu', async ({ browser }) => {
+test('help is in the top bar', async ({ browser }) => {
   const ada = await createUser('Ada Admin')
   users.push(ada)
   const page = await pageFor(browser, ada)
   await page.goto('/')
-  await page.getByRole('button', { name: /^Account:/ }).click()
-  await page.getByRole('link', { name: 'Help' }).click()
+  await page.getByRole('banner').getByRole('link', { name: 'Help' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Getting started' })).toBeVisible()
 })

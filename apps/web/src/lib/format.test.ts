@@ -1,10 +1,17 @@
 import { describe, expect, it, vi } from 'vitest'
-import { formatBytes, formatDate, formatLength, formatScale } from './format.ts'
+import { dateParts, formatBytes, formatDate, formatLength, formatScale } from './format.ts'
 import { kindOf, nameFromFile } from './maps.ts'
 
 vi.mock('./supabase.ts', () => ({ supabase: {} }))
 
 describe('format', () => {
+  it('splits a calendar date into month and day for a date tile, whatever the time zone', () => {
+    expect(dateParts('2026-12-08')).toEqual({ month: 'Dec', day: '8' })
+    expect(dateParts('2026-01-31')).toEqual({ month: 'Jan', day: '31' })
+    expect(dateParts('2026-02-30')).toBeNull()
+    expect(dateParts('8 Dec')).toBeNull()
+  })
+
   it('formats dates, scales, lengths and sizes', () => {
     expect(formatDate('2026-11-18T10:00:00Z')).toBe('18 Nov 2026')
     expect(formatScale(15000)).toBe('1:15 000')

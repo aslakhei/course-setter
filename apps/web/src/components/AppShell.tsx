@@ -34,18 +34,18 @@ export function AppShell() {
   return (
     <div className="min-h-screen">
       <header className="border-b border-line bg-surface">
-        <div className="mx-auto flex h-12 max-w-[1200px] items-center gap-3 px-5">
-          <Link to="/" className="flex items-center gap-2 text-[15px] font-bold text-ink no-underline hover:text-ink">
+        <div className="mx-auto flex h-[54px] max-w-[1200px] items-center gap-3.5 px-5">
+          <Link to="/" className="flex items-center gap-2 text-base font-extrabold tracking-[-0.01em] text-ink no-underline hover:text-ink">
             <span className="text-brand-600">
               <BrandMark />
             </span>
-            {t('app.title')}
+            <span className="max-sm:sr-only">{t('app.title')}</span>
           </Link>
-          <span aria-hidden="true" className="text-faint">
-            /
-          </span>
           <ClubSwitcher userId={user.id} />
           <span className="grow" />
+          <Link to="/help" className="font-medium text-body no-underline hover:text-ink">
+            {t('nav.help')}
+          </Link>
           <Menu
             label={t('auth.accountMenu', { name })}
             align="end"
@@ -61,9 +61,6 @@ export function AppShell() {
                 <ThemeSwitch />
                 <Link to="/account" onClick={close} className={menuItemClass}>
                   {t('account.heading')}
-                </Link>
-                <Link to="/help" onClick={close} className={menuItemClass}>
-                  {t('nav.help')}
                 </Link>
                 <a href={NOTICES_URL} target="_blank" rel="noreferrer" className={menuItemClass}>
                   {t('nav.licences')}
@@ -87,8 +84,8 @@ function PublicShell() {
   return (
     <div className="min-h-screen">
       <header className="border-b border-line bg-surface">
-        <div className="mx-auto flex h-12 max-w-[1200px] items-center gap-3 px-5">
-          <Link to="/" className="flex items-center gap-2 text-[15px] font-bold text-ink no-underline hover:text-ink">
+        <div className="mx-auto flex h-[54px] max-w-[1200px] items-center gap-3.5 px-5">
+          <Link to="/" className="flex items-center gap-2 text-base font-extrabold tracking-[-0.01em] text-ink no-underline hover:text-ink">
             <span className="text-brand-600">
               <BrandMark />
             </span>
@@ -143,10 +140,10 @@ function ClubSwitcher({ userId }: { userId: string }) {
     <Menu
       // Starts with the text on the button, so it can be said to select it.
       label={t('nav.switchClub', { shown })}
-      buttonClassName="flex h-8 items-center gap-1.5 rounded bg-subtle px-2 font-semibold text-ink hover:bg-brand-50"
+      buttonClassName="flex h-8 max-w-[50vw] items-center gap-1.5 rounded-lg bg-subtle px-2.5 font-semibold whitespace-nowrap text-ink hover:bg-brand-50"
       button={
         <>
-          {shown}
+          <span className="truncate">{shown}</span>
           <Chevron />
         </>
       }

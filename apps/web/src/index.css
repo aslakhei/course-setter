@@ -38,6 +38,11 @@
   /* Course symbols in the app's own controls (tool icons); on the map they are print purple. */
   --course: light-dark(#b5179e, #e978d6);
 
+  /* The club header: a plum band (a gentle gradient) with white text and lines on it. */
+  --hero-from: light-dark(#4a0f42, #2a0926);
+  --hero-to: light-dark(#6a1660, #461140);
+  --on-hero: #ffffff;
+
   /* States. */
   --danger: light-dark(#a12a1c, #ff8f80);
   --danger-soft: light-dark(#fdecea, #3a1a18);
@@ -80,6 +85,9 @@
   --color-brand-700: var(--brand-700);
   --color-on-brand: var(--on-brand);
   --color-course: var(--course);
+  --color-hero-from: var(--hero-from);
+  --color-hero-to: var(--hero-to);
+  --color-on-hero: var(--on-hero);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
   --color-select: var(--select);
