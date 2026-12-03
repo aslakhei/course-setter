@@ -34,6 +34,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, fieldClass } from '../components/ui.tsx'
 import { shownPath, useAssetRows, useSignedUrls } from '../lib/assets.ts'
+import { BLACK, SWATCHES, WHITE } from '../lib/printColours.ts'
 import { type ChosenImage, ImagePicker } from './ImagePicker.tsx'
 import { MAP_LAYER } from './LayoutPanel.tsx'
 import {
@@ -51,7 +52,6 @@ import {
   placeMany,
   removeArea,
   removeMany,
-  SWATCHES,
   shownElement,
   whiteAreaOf,
 } from './layout.ts'
@@ -242,7 +242,7 @@ export function LayoutProperties(props: LayoutPropertiesProps) {
   const frame = (children: ReactNode) => (
     <aside
       aria-label={t('layout.properties')}
-      className="flex min-h-0 w-72 shrink-0 flex-col gap-3 overflow-auto border-l border-line bg-white px-3 py-3"
+      className="flex min-h-0 w-72 shrink-0 flex-col gap-3 overflow-auto border-l border-line bg-surface px-3 py-3"
     >
       {children}
     </aside>
@@ -406,7 +406,7 @@ export function LayoutProperties(props: LayoutPropertiesProps) {
         <Check
           label={t('layout.mapOutline')}
           checked={Boolean(stroke)}
-          onChange={on => onEdit(setMapAreaStroke(doc, course.id, settings, on ? { color: '#000000', width: 0.8 } : null))}
+          onChange={on => onEdit(setMapAreaStroke(doc, course.id, settings, on ? { color: BLACK, width: 0.8 } : null))}
         />
         {stroke && (
           <>
@@ -456,7 +456,7 @@ export function LayoutProperties(props: LayoutPropertiesProps) {
             </div>
           ))}
           {bands.length < MAX_MAP_BANDS && (
-            <Button size="sm" className="self-start" onClick={() => setBands([...bands, { color: '#000000', width: 1.5 }])}>
+            <Button size="sm" className="self-start" onClick={() => setBands([...bands, { color: BLACK, width: 1.5 }])}>
               {t('layout.mapBandAdd')}
             </Button>
           )}
@@ -593,7 +593,7 @@ export function LayoutProperties(props: LayoutPropertiesProps) {
                     type="button"
                     onMouseDown={e => e.preventDefault()}
                     onClick={() => insertField(f)}
-                    className="rounded border border-field bg-white px-1.5 py-0.5 text-xs hover:bg-subtle"
+                    className="rounded border border-field bg-surface px-1.5 py-0.5 text-xs hover:bg-subtle"
                   >
                     {t(`layout.fields.${f}`)}
                   </button>
@@ -686,7 +686,7 @@ export function LayoutProperties(props: LayoutPropertiesProps) {
               onChange={on =>
                 update(x => {
                   const { stroke: _old, ...rest } = x as Extract<PageElementSpec, { kind: 'shape' }>
-                  return (on ? { ...rest, stroke: { color: '#000000', width: 0.35 } } : rest) as PageElementSpec
+                  return (on ? { ...rest, stroke: { color: BLACK, width: 0.35 } } : rest) as PageElementSpec
                 })
               }
             />
@@ -707,9 +707,7 @@ export function LayoutProperties(props: LayoutPropertiesProps) {
                     min={0.05}
                     max={10}
                     step={0.05}
-                    onCommit={width =>
-                      update(x => ({ ...x, stroke: { color: spec.stroke?.color ?? '#000000', width } }) as PageElementSpec)
-                    }
+                    onCommit={width => update(x => ({ ...x, stroke: { color: spec.stroke?.color ?? BLACK, width } }) as PageElementSpec)}
                   />
                 </Field>
               </>
@@ -720,7 +718,7 @@ export function LayoutProperties(props: LayoutPropertiesProps) {
               onChange={on =>
                 update(x => {
                   const { fill: _old, ...rest } = x as Extract<PageElementSpec, { kind: 'shape' }>
-                  return (on ? { ...rest, fill: { color: '#ffffff', opacity: 1 } } : rest) as PageElementSpec
+                  return (on ? { ...rest, fill: { color: WHITE, opacity: 1 } } : rest) as PageElementSpec
                 })
               }
             />
@@ -738,9 +736,7 @@ export function LayoutProperties(props: LayoutPropertiesProps) {
                     value={Math.round((spec.fill.opacity ?? 1) * 100)}
                     min={0}
                     max={100}
-                    onCommit={v =>
-                      update(x => ({ ...x, fill: { color: spec.fill?.color ?? '#ffffff', opacity: v / 100 } }) as PageElementSpec)
-                    }
+                    onCommit={v => update(x => ({ ...x, fill: { color: spec.fill?.color ?? WHITE, opacity: v / 100 } }) as PageElementSpec)}
                   />
                 </Field>
               </>

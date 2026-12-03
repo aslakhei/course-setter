@@ -97,7 +97,7 @@ export function MapPage() {
         </div>
       )}
       {chosen && chosen.status !== 'ready' ? (
-        <div className="rounded-md border border-line bg-white px-3.5 py-3">
+        <div className="rounded-md border border-line bg-surface px-3.5 py-3">
           <VersionStatus version={chosen} mapId={map.id} linkPrefix="../" />
         </div>
       ) : version.isError || tilesUrl.isError ? (
@@ -226,7 +226,7 @@ function DetailsForm({ version, onDone }: { version: MapVersionDetail; onDone: (
     <form
       onSubmit={submit}
       aria-labelledby="map-details-heading"
-      className="flex max-w-xl flex-col gap-2 rounded-md border border-line bg-white px-3.5 py-3"
+      className="flex max-w-xl flex-col gap-2 rounded-md border border-line bg-surface px-3.5 py-3"
     >
       <h3 id="map-details-heading" className="m-0 text-[13px] font-semibold">
         {t('maps.details.heading')}

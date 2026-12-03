@@ -21,7 +21,7 @@
     "about": "A club’s admins upload its OCAD or PDF maps once. Members then set courses with control descriptions in the browser and print them as PDFs for the training, or send them to Livelox."
   },
   "nav": {
-    "switchClub": "Switch club",
+    "switchClub": "{{shown}}, switch club",
     "allClubs": "All clubs",
     "licences": "Source code and licences",
     "clubs": "Clubs",
@@ -906,5 +906,11 @@
     "clubHelp": "Everyone in the club can use club templates; only admins save and delete them. A template is saved from the Layout mode of any event.",
     "noClubTemplates": "No club templates yet.",
     "deleteLabel": "Delete the template {{name}}"
+  },
+  "theme": {
+    "label": "Theme",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark"
   }
 }

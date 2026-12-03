@@ -103,7 +103,7 @@ export function BrandingPanel({ club }: { club: Club }) {
                   <label
                     key={a.id}
                     title={a.name}
-                    className={`flex h-16 w-24 cursor-pointer items-center justify-center overflow-hidden rounded border bg-white p-1 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand-600 ${logo === a.id ? 'border-2 border-brand-600' : 'border-line'}`}
+                    className={`flex h-16 w-24 cursor-pointer items-center justify-center overflow-hidden rounded border bg-paper p-1 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand-600 ${logo === a.id ? 'border-2 border-brand-600' : 'border-line'}`}
                   >
                     <input
                       type="radio"

@@ -109,7 +109,7 @@ export function ImagePicker({
                   type="button"
                   disabled={!isReady || copy.isPending}
                   onClick={() => void choose(a)}
-                  className="flex w-full flex-col gap-1 rounded border border-line bg-white p-1.5 text-left hover:border-brand-600 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="flex w-full flex-col gap-1 rounded border border-line bg-surface p-1.5 text-left hover:border-brand-600 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <span className="flex h-20 items-center justify-center overflow-hidden rounded bg-subtle">
                     {url && <img src={url} alt="" className="max-h-full max-w-full object-contain" />}

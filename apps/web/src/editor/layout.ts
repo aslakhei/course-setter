@@ -127,7 +127,6 @@ export function fontFor(family: FontFamily, bold: boolean): FontId {
 }
 
 /** Colours offered first: black, white, the ISOM purple, and colours clubs often use. */
-export const SWATCHES = ['#000000', '#ffffff', '#7a1a6c', '#0b62a4', '#2e7d32', '#c8102e', '#f08a24', '#f2c200'] as const
 
 /** A new element from the palette, its top-left 10 mm inside the margin's top-left corner. */
 export function paletteElement(kind: NewElementKind, id: string, margin: number, extra: { url?: string } = {}): PageElementSpec {

@@ -25,13 +25,13 @@ export function Modal({
     return () => document.removeEventListener('keydown', onKey)
   }, [onClose])
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(29,27,32,0.35)] px-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-overlay px-4">
       <div
         ref={box}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`flex max-h-[90vh] w-full flex-col gap-3 overflow-auto rounded-md border border-line bg-white p-5 shadow-lg ${wide ? 'max-w-3xl' : 'max-w-md'}`}
+        className={`flex max-h-[90vh] w-full flex-col gap-3 overflow-auto rounded-md border border-line bg-surface p-5 shadow-lg ${wide ? 'max-w-3xl' : 'max-w-md'}`}
       >
         {children}
       </div>

@@ -65,8 +65,8 @@ import { extentOf, projectionFor, tileSource } from '../components/MapViewer.tsx
 import { useAssetImages } from '../lib/assets.ts'
 import { loadFonts } from '../lib/fonts.ts'
 import { formatScale } from '../lib/format.ts'
-import { COURSE_PURPLE, primitiveLayer } from './courseLayer.ts'
-import { HIGHLIGHT } from './EditorMap.tsx'
+import { BLACK, COURSE_PURPLE, MAP_BLUE, MAP_DIM, MAP_PINK, WHITE } from '../lib/printColours.ts'
+import { primitiveLayer } from './courseLayer.ts'
 import { areaCoordinates, type Pen, whiteAreasOf } from './layout.ts'
 import { dragged, formatPaper, type Grab, grabAt, groundPoints, groundRing } from './print.ts'
 
@@ -141,31 +141,31 @@ const CURSORS: Record<Handle, string> = {
 }
 
 const styles = {
-  dim: new Style({ fill: new Fill({ color: 'rgba(42, 36, 48, 0.38)' }) }),
-  paper: new Style({ fill: new Fill({ color: '#ffffff' }) }),
-  frame: new Style({ stroke: new Stroke({ color: HIGHLIGHT, width: 2 }) }),
+  dim: new Style({ fill: new Fill({ color: MAP_DIM }) }),
+  paper: new Style({ fill: new Fill({ color: WHITE }) }),
+  frame: new Style({ stroke: new Stroke({ color: MAP_BLUE, width: 2 }) }),
   // Dashed blue on a white halo, so it shows on dark and light alike.
   selection: [
-    new Style({ stroke: new Stroke({ color: '#ffffff', width: 3.5 }) }),
-    new Style({ stroke: new Stroke({ color: '#0b62a4', width: 1.5, lineDash: [5, 3] }) }),
+    new Style({ stroke: new Stroke({ color: WHITE, width: 3.5 }) }),
+    new Style({ stroke: new Stroke({ color: MAP_BLUE, width: 1.5, lineDash: [5, 3] }) }),
   ],
   handle: new Style({
     image: new RegularShape({
       points: 4,
       radius: 5,
       angle: Math.PI / 4,
-      fill: new Fill({ color: '#ffffff' }),
-      stroke: new Stroke({ color: '#0b62a4', width: 1.5 }),
+      fill: new Fill({ color: WHITE }),
+      stroke: new Stroke({ color: MAP_BLUE, width: 1.5 }),
     }),
   }),
-  guide: new Style({ stroke: new Stroke({ color: '#d0368a', width: 1 }) }),
+  guide: new Style({ stroke: new Stroke({ color: MAP_PINK, width: 1 }) }),
   node: new Style({
     image: new RegularShape({
       points: 4,
       radius: 5,
       angle: Math.PI / 4,
-      fill: new Fill({ color: '#ffffff' }),
-      stroke: new Stroke({ color: '#d0368a', width: 1.5 }),
+      fill: new Fill({ color: WHITE }),
+      stroke: new Stroke({ color: MAP_PINK, width: 1.5 }),
     }),
   }),
   nodeSelected: new Style({
@@ -173,22 +173,22 @@ const styles = {
       points: 4,
       radius: 6,
       angle: Math.PI / 4,
-      fill: new Fill({ color: '#d0368a' }),
-      stroke: new Stroke({ color: '#ffffff', width: 1.5 }),
+      fill: new Fill({ color: MAP_PINK }),
+      stroke: new Stroke({ color: WHITE, width: 1.5 }),
     }),
   }),
   handleDot: new Style({
     image: new RegularShape({
       points: 20,
       radius: 3.5,
-      fill: new Fill({ color: '#d0368a' }),
-      stroke: new Stroke({ color: '#ffffff', width: 1 }),
+      fill: new Fill({ color: MAP_PINK }),
+      stroke: new Stroke({ color: WHITE, width: 1 }),
     }),
   }),
-  handleLine: new Style({ stroke: new Stroke({ color: '#d0368a', width: 1 }) }),
+  handleLine: new Style({ stroke: new Stroke({ color: MAP_PINK, width: 1 }) }),
   draft: [
-    new Style({ stroke: new Stroke({ color: '#ffffff', width: 3.5 }) }),
-    new Style({ stroke: new Stroke({ color: '#d0368a', width: 1.5, lineDash: [6, 4] }) }),
+    new Style({ stroke: new Stroke({ color: WHITE, width: 3.5 }) }),
+    new Style({ stroke: new Stroke({ color: MAP_PINK, width: 1.5, lineDash: [6, 4] }) }),
   ],
 }
 
@@ -202,7 +202,7 @@ export function PrintMap(props: Props) {
   const [layers] = useState(() => {
     // Above the frame: course, paper, orientation and scale (OpenLayers places it, so not React).
     const label = document.createElement('div')
-    label.className = 'rounded-t bg-[#0b62a4] px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-white'
+    label.className = 'rounded-t bg-info px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-paper'
     label.setAttribute('data-testid', 'print-page-label')
     return {
       white: primitiveLayer(),
@@ -569,7 +569,7 @@ export function PrintMap(props: Props) {
     const primitives = [...specialsDrawing(doc, course.id, scale), ...courseDrawing(doc, course)]
     layers.course.setDrawings([{ primitives, printScale: scale, paint: { color: COURSE_PURPLE } }])
     layers.outlines.setDrawings(
-      doc.numberOutline ? [{ primitives: numberOutlines(primitives), printScale: scale, paint: { color: '#ffffff' } }] : [],
+      doc.numberOutline ? [{ primitives: numberOutlines(primitives), printScale: scale, paint: { color: WHITE } }] : [],
     )
   }, [layers, doc, course])
 
@@ -594,7 +594,7 @@ export function PrintMap(props: Props) {
           pageToPaperOffset(course, shown),
         ),
         printScale: course.printScale,
-        paint: { color: '#ffffff' },
+        paint: { color: WHITE },
       },
     ])
   }, [layers, course, shown, page])
@@ -608,7 +608,7 @@ export function PrintMap(props: Props) {
       {
         primitives: transformPrimitives([...page.mapOutline, ...page.elements.flatMap(e => e.primitives)], 1, offset),
         printScale: course.printScale,
-        paint: { color: '#000' },
+        paint: { color: BLACK },
         images: id => images.get(id) ?? null,
       },
     ])
@@ -725,7 +725,7 @@ export function PrintMap(props: Props) {
         {
           primitives: transformPrimitives(page.descriptions.primitives, 1, offset),
           printScale: course.printScale,
-          paint: { color: '#000' },
+          paint: { color: BLACK },
         },
       ])
     } else {
@@ -747,7 +747,7 @@ export function PrintMap(props: Props) {
       data-testid="print-map"
       role="application"
       aria-label={layout ? t('layout.mapLabel') : t('print.mapLabel')}
-      className="absolute inset-0 bg-white focus:outline-none"
+      className="paper absolute inset-0 focus:outline-none"
     />
   )
 }

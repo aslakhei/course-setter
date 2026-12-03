@@ -70,7 +70,7 @@ function InviteCard() {
 
   return (
     <main className="flex justify-center px-4 py-16">
-      <div className="flex w-full max-w-md flex-col items-start gap-4 rounded-md border border-line bg-white p-8 [&>button]:self-stretch">
+      <div className="flex w-full max-w-md flex-col items-start gap-4 rounded-md border border-line bg-surface p-8 [&>button]:self-stretch">
         <h1 className="m-0 flex items-center gap-2 text-lg font-bold">
           <span className="text-brand-600">
             <BrandMark size={22} />

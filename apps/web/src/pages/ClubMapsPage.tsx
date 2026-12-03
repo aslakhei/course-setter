@@ -45,7 +45,7 @@ function MapsPanel() {
       ) : maps.data.length === 0 ? (
         <EmptyState
           icon={
-            <span className="text-[#a59fa9]">
+            <span className="text-faint">
               <MapIcon />
             </span>
           }
@@ -175,7 +175,7 @@ export function UploadPanel({ mapId, onUploaded }: { mapId?: string; onUploaded?
           id="map-file"
           type="file"
           accept=".ocd,.pdf"
-          className="text-[13px] file:mr-2 file:h-8 file:rounded file:border file:border-field file:bg-white file:px-3 file:font-[inherit]"
+          className="text-[13px] file:mr-2 file:h-8 file:rounded file:border file:border-field file:bg-surface file:px-3 file:font-[inherit]"
           onChange={e => {
             const chosen = e.target.files?.[0] ?? null
             setFile(chosen)

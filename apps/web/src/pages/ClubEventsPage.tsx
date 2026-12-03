@@ -33,7 +33,7 @@ function EventsPanel() {
       ) : events.data.length === 0 ? (
         <EmptyState
           icon={
-            <span className="text-[#a59fa9]">
+            <span className="text-faint">
               <CalendarIcon />
             </span>
           }

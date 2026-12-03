@@ -4,21 +4,19 @@ import { useTranslation } from 'react-i18next'
 import { Menu, menuItemClass } from '../components/Menu.tsx'
 import type { Tool } from './state.ts'
 
-const PURPLE = '#b5179e'
-
 const icons: Record<Tool, ReactNode> = {
   select: <path d="M5 3l14 8-6 2-2 6z" stroke="currentColor" />,
-  start: <path d="M12 4l8 15H4z" stroke={PURPLE} />,
-  control: <circle cx="12" cy="12" r="7" stroke={PURPLE} />,
+  start: <path d="M12 4l8 15H4z" className="stroke-course" />,
+  control: <circle cx="12" cy="12" r="7" className="stroke-course" />,
   finish: (
-    <g stroke={PURPLE}>
+    <g className="stroke-course">
       <circle cx="12" cy="12" r="5" />
       <circle cx="12" cy="12" r="9" />
     </g>
   ),
   // An hourglass: ")(".
   crossingPoint: (
-    <g stroke={PURPLE}>
+    <g className="stroke-course">
       <path d="M8 4c4 5 4 11 0 16" />
       <path d="M16 4c-4 5-4 11 0 16" />
     </g>
@@ -26,30 +24,30 @@ const icons: Record<Tool, ReactNode> = {
   bend: <path d="M4 18l6-10 10 4" stroke="currentColor" />,
   // The same hourglass, lighter: not part of any course.
   optionalCrossing: (
-    <g stroke={PURPLE} strokeDasharray="3 2">
+    <g className="stroke-course" strokeDasharray="3 2">
       <path d="M8 4c4 5 4 11 0 16" />
       <path d="M16 4c-4 5-4 11 0 16" />
     </g>
   ),
-  mapIssue: <path d="M6 12h12" stroke={PURPLE} strokeWidth="4" />,
-  markedRoute: <path d="M3 19L21 5" stroke={PURPLE} strokeDasharray="5 2.5" />,
-  oobBoundary: <path d="M3 19L21 5" stroke={PURPLE} strokeWidth="4" />,
+  mapIssue: <path d="M6 12h12" className="stroke-course" strokeWidth="4" />,
+  markedRoute: <path d="M3 19L21 5" className="stroke-course" strokeDasharray="5 2.5" />,
+  oobBoundary: <path d="M3 19L21 5" className="stroke-course" strokeWidth="4" />,
   oobArea: (
-    <g stroke={PURPLE} strokeWidth="1.5">
+    <g className="stroke-course" strokeWidth="1.5">
       <rect x="4" y="4" width="16" height="16" />
       <path d="M4 12l8-8M4 20L20 4M12 20l8-8M12 4l8 8M4 4l16 16M4 12l8 8" />
     </g>
   ),
-  oobRoute: <path d="M3 9l4 4m0-4l-4 4M10 9l4 4m0-4l-4 4M17 9l4 4m0-4l-4 4" stroke={PURPLE} />,
-  crossingSection: <path d="M3 6q2 3 5 3h13M3 18q2-3 5-3h13" stroke={PURPLE} />,
-  firstAid: <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" fill={PURPLE} />,
+  oobRoute: <path d="M3 9l4 4m0-4l-4 4M10 9l4 4m0-4l-4 4M17 9l4 4m0-4l-4 4" className="stroke-course" />,
+  crossingSection: <path d="M3 6q2 3 5 3h13M3 18q2-3 5-3h13" className="stroke-course" />,
+  firstAid: <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" className="fill-course" />,
   refreshment: (
-    <g stroke={PURPLE}>
+    <g className="stroke-course">
       <ellipse cx="12" cy="6" rx="7" ry="2" />
       <path d="M5 6l3 13h8l3-13" />
     </g>
   ),
-  temporaryConstruction: <path d="M4 10l6-6 10 10-6 6z" stroke={PURPLE} strokeWidth="1" fill={PURPLE} fillOpacity="0.5" />,
+  temporaryConstruction: <path d="M4 10l6-6 10 10-6 6z" strokeWidth="1" className="fill-course stroke-course" fillOpacity="0.5" />,
 }
 
 /**
@@ -77,7 +75,7 @@ function Divider() {
 }
 
 const buttonClass = (active: boolean) =>
-  `flex h-8 items-center gap-1.5 rounded border px-2.5 text-[13px] ${active ? 'border-[#c9a9c3] bg-brand-50 font-semibold' : 'border-transparent hover:bg-subtle'}`
+  `flex h-8 items-center gap-1.5 rounded border px-2.5 text-[13px] ${active ? 'border-brand-200 bg-brand-50 font-semibold' : 'border-transparent hover:bg-subtle'}`
 
 export function Toolbar({
   standard,
@@ -112,7 +110,7 @@ export function Toolbar({
     <div
       role="toolbar"
       aria-label={t('editor.tools.label')}
-      className="flex min-h-11 flex-wrap items-center gap-1 border-t border-line-soft bg-white px-3 py-1"
+      className="flex min-h-11 flex-wrap items-center gap-1 border-t border-line-soft bg-surface px-3 py-1"
     >
       {toolButton('select')}
       <Divider />
@@ -158,7 +156,7 @@ export function Toolbar({
         type="button"
         onClick={onUndo}
         disabled={!canUndo}
-        className="h-8 rounded px-2.5 text-[13px] hover:bg-subtle disabled:text-[#a59fa9] disabled:hover:bg-transparent"
+        className="h-8 rounded px-2.5 text-[13px] hover:bg-subtle disabled:text-faint disabled:hover:bg-transparent"
       >
         {t('editor.undo')}
       </button>
@@ -166,7 +164,7 @@ export function Toolbar({
         type="button"
         onClick={onRedo}
         disabled={!canRedo}
-        className="h-8 rounded px-2.5 text-[13px] hover:bg-subtle disabled:text-[#a59fa9] disabled:hover:bg-transparent"
+        className="h-8 rounded px-2.5 text-[13px] hover:bg-subtle disabled:text-faint disabled:hover:bg-transparent"
       >
         {t('editor.redo')}
       </button>

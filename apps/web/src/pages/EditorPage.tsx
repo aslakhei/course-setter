@@ -582,7 +582,7 @@ function Editor({
 
   return (
     <div className="flex h-[calc(100vh-3rem)] flex-col">
-      <header className="flex flex-col bg-white">
+      <header className="flex flex-col bg-surface">
         <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line-soft px-4 py-1.5">
           <Link to={`/clubs/${event.clubId}/events`} className="text-[13px]">
             {t('events.heading')}

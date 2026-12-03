@@ -4,9 +4,9 @@ const buttonBase =
   'inline-flex items-center justify-center gap-1.5 rounded font-[inherit] whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-60'
 
 const buttonVariants = {
-  primary: 'bg-brand-600 font-semibold text-white hover:bg-brand-700',
-  secondary: 'border border-field bg-white text-ink hover:bg-subtle',
-  danger: 'text-danger hover:bg-red-50',
+  primary: 'bg-brand-600 font-semibold text-on-brand hover:bg-brand-700',
+  secondary: 'border border-field bg-surface text-ink hover:bg-subtle',
+  danger: 'text-danger hover:bg-danger-soft',
 } as const
 
 const buttonSizes = {
@@ -39,7 +39,7 @@ export function Panel({
   className?: string
 }) {
   return (
-    <section aria-labelledby={titleId} className={`min-w-0 rounded-md border border-line bg-white ${className}`}>
+    <section aria-labelledby={titleId} className={`min-w-0 rounded-md border border-line bg-surface ${className}`}>
       <div className="flex min-h-10 flex-wrap items-center gap-2 border-b border-line px-3.5 py-1.5">
         <h2 id={titleId} className="grow text-sm font-semibold">
           {title}
@@ -63,10 +63,10 @@ export function EmptyState({ icon, title, children }: { icon?: ReactNode; title:
 
 const avatarColours = [
   'bg-brand-100 text-brand-600',
-  'bg-[#e3e6ef] text-[#34416b]',
-  'bg-[#f1e7d9] text-[#74470f]',
-  'bg-[#dfeaf0] text-[#22506a]',
-  'bg-[#ece0e6] text-[#6b2648]',
+  'bg-avatar-1 text-avatar-1-ink',
+  'bg-avatar-2 text-avatar-2-ink',
+  'bg-avatar-3 text-avatar-3-ink',
+  'bg-avatar-4 text-avatar-4-ink',
 ] as const
 
 export function initials(name: string): string {
@@ -97,7 +97,7 @@ export function ClubMark({ name, logoUrl, size = 36 }: { name: string; logoUrl?:
     return (
       <span
         data-testid="club-mark"
-        className="flex shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-white p-0.5"
+        className="flex shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-paper p-0.5"
         style={{ width: size, height: size }}
       >
         <img src={logoUrl} alt="" className="max-h-full max-w-full object-contain" onError={() => setFailed(logoUrl)} />
@@ -108,7 +108,7 @@ export function ClubMark({ name, logoUrl, size = 36 }: { name: string; logoUrl?:
     <span
       aria-hidden="true"
       data-testid="club-mark"
-      className="flex shrink-0 items-center justify-center rounded-md bg-brand-600 font-bold text-white"
+      className="flex shrink-0 items-center justify-center rounded-md bg-brand-600 font-bold text-on-brand"
       style={{ width: size, height: size, fontSize: Math.round(size * 0.39) }}
     >
       {initials(name)}
@@ -129,6 +129,6 @@ export function Loading({ label }: { label: string }) {
 }
 
 export const fieldClass =
-  'h-8 rounded border border-field bg-white px-2 font-[inherit] text-[13px] text-ink placeholder:text-muted focus:border-brand-600 focus:outline-none'
+  'h-8 rounded border border-field bg-surface px-2 font-[inherit] text-[13px] text-ink placeholder:text-muted focus:border-brand-600 focus:outline-none'
 
 export const visuallyHidden = 'sr-only'
