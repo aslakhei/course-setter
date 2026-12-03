@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, NavLink, Outlet, useOutletContext, useParams } from 'react-router'
 import { useSession } from '../auth/useSession.ts'
 import { ClubBadge } from '../components/ClubBadge.tsx'
+import { CourseMotif } from '../components/CourseMotif.tsx'
 import { ErrorMessage, Loading } from '../components/ui.tsx'
 import { type Club, type Member, useClub, useMembers } from '../lib/api.ts'
 
@@ -12,8 +13,9 @@ export function useClubContext(): ClubContext {
   return useOutletContext<ClubContext>()
 }
 
+// Tabs on the header band; the current one is a tab in the page colour, joined to the page below.
 const tabClass = ({ isActive }: { isActive: boolean }) =>
-  `px-2.5 py-2 no-underline ${isActive ? 'font-semibold text-ink shadow-[inset_0_-2px_0_var(--color-brand-600)] hover:text-ink' : 'text-body hover:text-ink'}`
+  `rounded-t-[10px] px-4 py-2.5 no-underline focus-visible:outline-on-hero ${isActive ? 'bg-canvas font-bold text-ink hover:text-ink' : 'font-medium text-on-hero hover:bg-on-hero/10 hover:text-on-hero'}`
 
 export function ClubLayout() {
   const { t } = useTranslation()
@@ -46,16 +48,19 @@ export function ClubLayout() {
 
   return (
     <>
-      <div className="border-b border-line bg-surface">
-        <div className="mx-auto flex max-w-[1200px] flex-col gap-2 px-5 pt-3.5">
-          <div className="flex flex-wrap items-center gap-3">
-            <ClubBadge name={club.data.name} logoAssetId={club.data.logoAssetId} />
-            <h1 className="m-0 text-xl font-bold tracking-[-0.01em]">{club.data.name}</h1>
-            <span className="text-[13px] text-muted">
-              {t('club.memberCount', { count: members.data.length })} · {t(`roles.${me.role}`)}
-            </span>
+      <div className="relative overflow-hidden text-on-hero [background-image:linear-gradient(100deg,var(--color-hero-from),var(--color-hero-to))]">
+        <CourseMotif className="opacity-40" />
+        <div className="relative mx-auto flex max-w-[1200px] flex-col gap-5 px-5 pt-7">
+          <div className="flex flex-wrap items-center gap-4">
+            <ClubBadge name={club.data.name} logoAssetId={club.data.logoAssetId} colour={club.data.colour} size={60} round />
+            <div className="flex flex-col gap-0.5">
+              <h1 className="m-0 text-[28px] leading-tight font-extrabold tracking-[-0.02em]">{club.data.name}</h1>
+              <span className="font-medium">
+                {t('club.memberCount', { count: members.data.length })} · {t(`roles.${me.role}`)}
+              </span>
+            </div>
           </div>
-          <nav aria-label={t('club.tabs.label')} className="-ml-2.5 flex gap-0.5 overflow-x-auto">
+          <nav aria-label={t('club.tabs.label')} className="flex gap-1 overflow-x-auto">
             <NavLink to="" end className={tabClass}>
               {t('club.tabs.overview')}
             </NavLink>

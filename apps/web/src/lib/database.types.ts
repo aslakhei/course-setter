@@ -137,14 +137,14 @@ isOneToOne: false
                   ]
                 },"events": {
                   Row: {
-                    "club_id": string,"created_at": string,"created_by": string | null,"doc": NonNullable<Json>,"event_date": string | null,"id": string,"map_version_id": string,"name": string,"revision": number,"schema_version": number,"updated_at": string,"updated_by": string | null
+                    "club_id": string,"course_names": NonNullable<Json>,"created_at": string,"created_by": string | null,"doc": NonNullable<Json>,"event_date": string | null,"id": string,"map_version_id": string,"name": string,"revision": number,"schema_version": number,"updated_at": string,"updated_by": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "club_id": string,"created_at"?: string,"created_by"?: string | null,"doc": NonNullable<Json>,"event_date"?: string | null,"id"?: string,"map_version_id": string,"name": string,"revision"?: number,"schema_version"?: number,"updated_at"?: string,"updated_by"?: string | null
+                    "club_id": string,"course_names"?: never,"created_at"?: string,"created_by"?: string | null,"doc": NonNullable<Json>,"event_date"?: string | null,"id"?: string,"map_version_id": string,"name": string,"revision"?: number,"schema_version"?: number,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Update: {
-                    "club_id"?: string,"created_at"?: string,"created_by"?: string | null,"doc"?: NonNullable<Json>,"event_date"?: string | null,"id"?: string,"map_version_id"?: string,"name"?: string,"revision"?: number,"schema_version"?: number,"updated_at"?: string,"updated_by"?: string | null
+                    "club_id"?: string,"course_names"?: never,"created_at"?: string,"created_by"?: string | null,"doc"?: NonNullable<Json>,"event_date"?: string | null,"id"?: string,"map_version_id"?: string,"name"?: string,"revision"?: number,"schema_version"?: number,"updated_at"?: string,"updated_by"?: string | null
                   }
                   Relationships: [
                     {

@@ -3,6 +3,7 @@
 // start_map_upload / finish_map_upload functions (see migration create_maps).
 import type { Similarity, TileGrid, VersionLink } from '@course-setter/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { PMTiles } from 'pmtiles'
 import { ApiError } from './api.ts'
 import type { Database } from './database.types.ts'
 import { eventKeys } from './events.ts'
@@ -53,6 +54,7 @@ export const mapKeys = {
   maps: (clubId: string) => ['maps', clubId] as const,
   version: (versionId: string) => ['map-version', versionId] as const,
   tilesUrl: (path: string) => ['tiles-url', path] as const,
+  thumbnail: (versionId: string) => ['map-thumbnail', versionId] as const,
 }
 
 const versionColumns =
@@ -163,6 +165,26 @@ export function useTilesUrl(tilesPath: string | null | undefined) {
       const { data, error } = await supabase.storage.from('map-tiles').createSignedUrl(tilesPath ?? '', SIGNED_URL_SECONDS)
       if (error) throw new Error(error.message)
       return data.signedUrl
+    },
+  })
+}
+
+/** The whole map in one picture: its coarsest tile, with the size of the map in it (top left). */
+export type MapThumbnail = { image: Blob; widthPx: number; heightPx: number }
+
+/** For lists of maps; null when the version has no tiles or the map is blank. Tiles never change, so it is kept. */
+export function useMapThumbnail(versionId: string | undefined) {
+  const version = useMapVersion(versionId)
+  const level = version.data?.tiles?.levels[0]
+  const url = useTilesUrl(version.data?.tilesPath)
+  return useQuery({
+    queryKey: mapKeys.thumbnail(versionId ?? ''),
+    enabled: Boolean(url.data && level),
+    staleTime: Number.POSITIVE_INFINITY,
+    queryFn: async (): Promise<MapThumbnail | null> => {
+      const tile = await new PMTiles(url.data ?? '').getZxy(0, 0, 0)
+      if (!tile || !level) return null
+      return { image: new Blob([tile.data], { type: 'image/png' }), widthPx: level.widthPx, heightPx: level.heightPx }
     },
   })
 }

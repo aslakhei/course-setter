@@ -1,4 +1,5 @@
 import { type ButtonHTMLAttributes, type ReactNode, useState } from 'react'
+import { readableTextOn } from '../lib/contrast.ts'
 
 const buttonBase =
   'inline-flex items-center justify-center gap-1.5 rounded font-[inherit] whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-60'
@@ -39,7 +40,7 @@ export function Panel({
   className?: string
 }) {
   return (
-    <section aria-labelledby={titleId} className={`min-w-0 rounded-md border border-line bg-surface ${className}`}>
+    <section aria-labelledby={titleId} className={`min-w-0 rounded-xl border border-line bg-surface ${className}`}>
       <div className="flex min-h-10 flex-wrap items-center gap-2 border-b border-line px-3.5 py-1.5">
         <h2 id={titleId} className="grow text-sm font-semibold">
           {title}
@@ -90,15 +91,32 @@ export function Avatar({ name, url, seed, size = 24 }: { name: string; url?: str
   )
 }
 
-/** The club's logo (`logoUrl`) in a square, or its initials when it has none (or it fails to load). */
-export function ClubMark({ name, logoUrl, size = 36 }: { name: string; logoUrl?: string | null; size?: number }) {
+/**
+ * The club's logo (`logoUrl`) on white, or its initials when it has none (or it fails to load): on club
+ * colour 1 in black or white, whichever reads better, or on purple when the club has no colour. Round (for
+ * the club header) the initials get a white ring, so they stand out on the purple band.
+ */
+export function ClubMark({
+  name,
+  logoUrl,
+  colour,
+  size = 36,
+  round = false,
+}: {
+  name: string
+  logoUrl?: string | null
+  colour?: string | null
+  size?: number
+  round?: boolean
+}) {
   const [failed, setFailed] = useState<string | null>(null)
+  const shape = round ? 'rounded-full' : 'rounded-md'
   if (logoUrl && failed !== logoUrl) {
     return (
       <span
         data-testid="club-mark"
-        className="flex shrink-0 items-center justify-center overflow-hidden rounded-md border border-line bg-paper p-0.5"
-        style={{ width: size, height: size }}
+        className={`flex shrink-0 items-center justify-center overflow-hidden border border-line bg-paper ${shape}`}
+        style={{ width: size, height: size, padding: round ? Math.round(size * 0.14) : 2 }}
       >
         <img src={logoUrl} alt="" className="max-h-full max-w-full object-contain" onError={() => setFailed(logoUrl)} />
       </span>
@@ -108,8 +126,13 @@ export function ClubMark({ name, logoUrl, size = 36 }: { name: string; logoUrl?:
     <span
       aria-hidden="true"
       data-testid="club-mark"
-      className="flex shrink-0 items-center justify-center rounded-md bg-brand-600 font-bold text-on-brand"
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.39) }}
+      className={`flex shrink-0 items-center justify-center font-bold ${shape} ${round ? 'ring-2 ring-on-hero' : ''} ${colour ? '' : 'bg-brand-600 text-on-brand'}`}
+      style={{
+        width: size,
+        height: size,
+        fontSize: Math.round(size * 0.39),
+        ...(colour ? { backgroundColor: colour, color: readableTextOn(colour) } : {}),
+      }}
     >
       {initials(name)}
     </span>

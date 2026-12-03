@@ -164,7 +164,11 @@
     "delete": "Delete",
     "deleteConfirm": "Delete {{event}} and all its courses? This cannot be undone.",
     "notFound": "This event does not exist, or you do not have access to it.",
-    "backToEvents": "All events"
+    "backToEvents": "All events",
+    "newEvent": "New event",
+    "courses": "Courses:",
+    "moreCourses": "+{{count}} more",
+    "noDate": "No date"
   },
   "members": {
     "heading": "Members",

@@ -15,6 +15,8 @@ export type EventSummary = {
   mapVersion: number
   updatedAt: string
   createdBy: string | null
+  /** Course names in order (kept by the database from the document). */
+  courseNames: string[]
 }
 
 export type EventDetail = {
@@ -58,7 +60,7 @@ export function useEvents(clubId: string) {
     queryFn: async (): Promise<EventSummary[]> => {
       const { data, error } = await supabase
         .from('events')
-        .select('id, name, event_date, updated_at, created_by, map_versions(version, maps(name))')
+        .select('id, name, event_date, updated_at, created_by, course_names, map_versions(version, maps(name))')
         .eq('club_id', clubId)
         .order('event_date', { ascending: false, nullsFirst: true })
         .order('updated_at', { ascending: false })
@@ -71,6 +73,7 @@ export function useEvents(clubId: string) {
         mapVersion: e.map_versions.version,
         updatedAt: e.updated_at,
         createdBy: e.created_by,
+        courseNames: Array.isArray(e.course_names) ? e.course_names.filter((n): n is string => typeof n === 'string') : [],
       }))
     },
   })
