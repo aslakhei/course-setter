@@ -168,7 +168,7 @@ export function TemplateGallery({
                   type="button"
                   aria-pressed={selected?.key === i.key}
                   onClick={() => setChosen(i.key)}
-                  className={`flex w-full flex-col items-center gap-1.5 rounded-md border bg-white p-2 text-left ${selected?.key === i.key ? 'border-2 border-brand-600 bg-brand-50' : 'border-line hover:border-brand-600'}`}
+                  className={`flex w-full flex-col items-center gap-1.5 rounded-md border bg-surface p-2 text-left ${selected?.key === i.key ? 'border-2 border-brand-600 bg-brand-50' : 'border-line hover:border-brand-600'}`}
                 >
                   <PagePreview page={i.page} width={96} images={imageOf} label={i.name} />
                   <span className="self-start text-[13px] font-semibold">{i.name}</span>

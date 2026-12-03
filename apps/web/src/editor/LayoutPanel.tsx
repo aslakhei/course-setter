@@ -106,7 +106,7 @@ export function LayoutPanel(props: LayoutPanelProps) {
     `flex items-center gap-1 rounded px-1.5 ${on ? 'bg-brand-50 outline-1 -outline-offset-1 outline-brand-600' : 'hover:bg-subtle'}`
 
   return (
-    <aside aria-label={t('layout.panel')} className="flex min-h-0 w-60 shrink-0 flex-col overflow-auto border-r border-line bg-white">
+    <aside aria-label={t('layout.panel')} className="flex min-h-0 w-60 shrink-0 flex-col overflow-auto border-r border-line bg-surface">
       <div className="flex flex-col gap-2 border-b border-line-soft px-3 py-2">
         <p className="m-0 text-xs text-body" data-testid="layout-scope">
           {settings.ownLayout ? t('layout.own', { course: course.name }) : t('layout.shared')}

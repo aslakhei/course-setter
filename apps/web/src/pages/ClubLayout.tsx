@@ -46,7 +46,7 @@ export function ClubLayout() {
 
   return (
     <>
-      <div className="border-b border-line bg-white">
+      <div className="border-b border-line bg-surface">
         <div className="mx-auto flex max-w-[1200px] flex-col gap-2 px-5 pt-3.5">
           <div className="flex flex-wrap items-center gap-3">
             <ClubBadge name={club.data.name} logoAssetId={club.data.logoAssetId} />

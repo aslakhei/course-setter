@@ -170,7 +170,7 @@ test('control descriptions show in every course that uses the control and surviv
   // In H21's sheet: 32 is a boulder, 1.5 m high; 31 a knoll.
   const course = page.getByRole('combobox', { name: 'Course', exact: true })
   await course.selectOption({ label: (await course.locator('option', { hasText: 'H21' }).textContent()) ?? '' })
-  await page.getByRole('button', { name: 'Descriptions' }).click()
+  await page.getByRole('button', { name: 'Descriptions', exact: true }).click()
   const sheet = page.getByTestId('description-sheet')
   await sheet.getByRole('button', { name: 'Code 32, Feature: empty' }).click()
   const picker = page.getByRole('dialog', { name: 'Code 32 · column D' })
@@ -203,7 +203,7 @@ test('control descriptions show in every course that uses the control and surviv
 
   // After a reload both courses still have it.
   await page.reload()
-  await page.getByRole('button', { name: 'Descriptions' }).click()
+  await page.getByRole('button', { name: 'Descriptions', exact: true }).click()
   for (const name of ['H21', 'D16']) {
     await course.selectOption({ label: (await course.locator('option', { hasText: name }).textContent()) ?? '' })
     await expect(sheet.getByRole('button', { name: 'Code 32, Feature: Boulder' })).toBeVisible()

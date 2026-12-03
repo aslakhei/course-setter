@@ -104,7 +104,7 @@ export function ImageLibrary({
               const code = KNOWN_ERRORS.find(c => c === a.errorCode)
               return (
                 <li key={a.id} className={`flex items-center gap-3 py-2 ${i ? 'border-t border-line-soft' : ''}`}>
-                  <span className="flex h-10 w-16 shrink-0 items-center justify-center overflow-hidden rounded border border-line bg-white">
+                  <span className="flex h-10 w-16 shrink-0 items-center justify-center overflow-hidden rounded border border-line bg-paper">
                     {url && <img src={url} alt="" className="max-h-full max-w-full object-contain" />}
                   </span>
                   <span className="flex min-w-0 grow flex-col">
@@ -161,7 +161,7 @@ export function ImageLibrary({
               id={`${titleId}-file`}
               type="file"
               accept={IMAGE_ACCEPT}
-              className="text-[13px] file:mr-2 file:h-8 file:rounded file:border file:border-field file:bg-white file:px-3 file:font-[inherit]"
+              className="text-[13px] file:mr-2 file:h-8 file:rounded file:border file:border-field file:bg-surface file:px-3 file:font-[inherit]"
               onChange={e => {
                 const chosen = e.target.files?.[0] ?? null
                 setFile(chosen)

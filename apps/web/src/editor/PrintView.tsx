@@ -49,7 +49,7 @@ export function Segmented<T extends string>({
       {options.map((option, i) => (
         <label
           key={option}
-          className={`flex h-[30px] cursor-pointer items-center px-2.5 text-[13px] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand-600 ${i ? 'border-l border-field' : ''} ${option === value ? 'bg-brand-50 font-semibold text-brand-700' : 'bg-white hover:bg-subtle'}`}
+          className={`flex h-[30px] cursor-pointer items-center px-2.5 text-[13px] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand-600 ${i ? 'border-l border-field' : ''} ${option === value ? 'bg-brand-50 font-semibold text-brand-700' : 'bg-surface hover:bg-subtle'}`}
         >
           <input type="radio" name={name} className="sr-only" checked={option === value} onChange={() => onChange(option)} />
           {text(option)}
@@ -119,7 +119,7 @@ export function PrintToolbar({
     <div
       role="toolbar"
       aria-label={t('print.toolbar')}
-      className="flex min-h-11 flex-wrap items-center gap-2.5 border-t border-line-soft bg-white px-3 py-1"
+      className="flex min-h-11 flex-wrap items-center gap-2.5 border-t border-line-soft bg-surface px-3 py-1"
     >
       <Button onClick={onBack}>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
@@ -350,7 +350,7 @@ export function PrintPanel({
   return (
     <aside
       aria-label={t('print.panel')}
-      className="flex min-h-0 flex-[1_1_320px] flex-col overflow-auto border-l border-line bg-white md:max-w-[340px]"
+      className="flex min-h-0 flex-[1_1_320px] flex-col overflow-auto border-l border-line bg-surface md:max-w-[340px]"
     >
       <div className="flex items-baseline gap-2 px-3 pt-3 pb-2">
         <h2 className="m-0 text-[15px] font-semibold">{t('print.panel')}</h2>
@@ -361,7 +361,7 @@ export function PrintPanel({
           const s = settingsOf(c)
           const isShown = c.id === shown.id
           return (
-            <li key={c.id} className={`flex items-center gap-2.5 border-t border-line-soft px-3 py-2 ${isShown ? 'bg-[#eaf2f9]' : ''}`}>
+            <li key={c.id} className={`flex items-center gap-2.5 border-t border-line-soft px-3 py-2 ${isShown ? 'bg-select' : ''}`}>
               <input
                 type="checkbox"
                 id={`print-${c.id}`}
@@ -386,7 +386,7 @@ export function PrintPanel({
                 </span>
               </label>
               {isShown ? (
-                <span className="text-xs text-[#0b62a4]">{t('print.shown')}</span>
+                <span className="text-xs text-info">{t('print.shown')}</span>
               ) : (
                 <Button size="sm" aria-label={t('print.showCourse', { name: c.name })} onClick={() => onShow(c.id)}>
                   {t('print.show')}
@@ -462,7 +462,16 @@ export function PrintPanel({
                 </>
               ) : x.status === 'ready' ? (
                 <>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2e7d32" strokeWidth="2.4" aria-hidden="true">
+                  <svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    className="text-success"
+                    strokeWidth="2.4"
+                    aria-hidden="true"
+                  >
                     <path d="M5 12l5 5 9-10" />
                   </svg>
                   <span className="flex grow flex-col">

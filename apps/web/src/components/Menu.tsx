@@ -49,7 +49,7 @@ export function Menu({
       {open && (
         <div
           id={id}
-          className={`absolute top-full z-20 mt-1 min-w-56 rounded-md border border-line bg-white py-1 shadow-[0_4px_16px_rgba(29,27,32,0.12)] ${align === 'end' ? 'right-0' : 'left-0'}`}
+          className={`absolute top-full z-20 mt-1 min-w-56 rounded-md border border-line bg-surface py-1 shadow-menu ${align === 'end' ? 'right-0' : 'left-0'}`}
         >
           {children(() => setOpen(false))}
         </div>

@@ -6,6 +6,7 @@ import { ClubBadge } from '../components/ClubBadge.tsx'
 import { Button, ErrorMessage, fieldClass, Loading, Panel } from '../components/ui.tsx'
 import { type MyClub, useMyClubs } from '../lib/api.ts'
 import { assetKindOf, IMAGE_ACCEPT, MAX_IMAGE_BYTES } from '../lib/assets.ts'
+import { readableTextOn } from '../lib/contrast.ts'
 import { type CreateStage, useCreateClub } from '../lib/createClub.ts'
 import { formatBytes } from '../lib/format.ts'
 import { logoColours } from '../lib/logoColours.ts'
@@ -144,7 +145,7 @@ function LogoColours({ logo, chosen, onChoose }: { logo: File; chosen: string[];
 
   return (
     <div className="flex items-start gap-3">
-      {preview && <img src={preview} alt="" className="h-16 w-24 rounded border border-line bg-white object-contain p-1" />}
+      {preview && <img src={preview} alt="" className="h-16 w-24 rounded border border-line bg-paper object-contain p-1" />}
       <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
         <legend className="mb-1 p-0 text-[13px] font-semibold">{t('clubs.coloursFromLogo')}</legend>
         {offered === null ? (
@@ -164,8 +165,8 @@ function LogoColours({ logo, chosen, onChoose }: { logo: File; chosen: string[];
                     aria-label={place >= 0 ? t('clubs.colourChosen', { colour, place: place + 1 }) : colour}
                     title={colour}
                     onClick={() => toggle(colour)}
-                    className={`flex size-8 cursor-pointer items-center justify-center rounded border-2 text-xs font-semibold text-white ${place >= 0 ? 'border-ink' : 'border-line'}`}
-                    style={{ backgroundColor: colour, textShadow: '0 0 2px #000' }}
+                    className={`flex size-8 cursor-pointer items-center justify-center rounded border-2 text-xs font-semibold ${place >= 0 ? 'border-ink' : 'border-line'}`}
+                    style={{ backgroundColor: colour, color: readableTextOn(colour) }}
                   >
                     {place >= 0 ? place + 1 : ''}
                   </button>

@@ -8,9 +8,6 @@
 import { type DeviceTransform, drawPrimitives, type Primitive, type TileGrid } from '@course-setter/core'
 import Layer from 'ol/layer/Layer.js'
 
-/** Course overprint purple (ISOM "purple", close to Pantone Purple C), drawn with Multiply. */
-export const COURSE_PURPLE = '#b5179e'
-
 /** Colour, and an optional dash pattern in CSS pixels that replaces the primitives' own (previews). */
 export type Paint = { color: string; lineDash?: number[] }
 

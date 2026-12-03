@@ -9,7 +9,7 @@ export function SignedOutPage({ message }: { message?: string }) {
   const { t } = useTranslation()
   return (
     <main className="flex min-h-screen items-center justify-center px-4">
-      <div className="flex w-full max-w-md flex-col gap-4 rounded-md border border-line bg-white p-8">
+      <div className="flex w-full max-w-md flex-col gap-4 rounded-md border border-line bg-surface p-8">
         <div className="flex items-center gap-2 text-lg font-bold">
           <span className="text-brand-600">
             <BrandMark size={24} />

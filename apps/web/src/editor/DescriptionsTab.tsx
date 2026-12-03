@@ -21,6 +21,7 @@ import { type FormEvent, Fragment, useEffect, useLayoutEffect, useMemo, useRef, 
 import { useTranslation } from 'react-i18next'
 import { Button, fieldClass } from '../components/ui.tsx'
 import { NOTICES_URL } from '../lib/links.ts'
+import { DESCRIPTION_INK } from '../lib/printColours.ts'
 
 /** On screen a cell is 36 CSS px (the sheet fits the panel at its narrowest); laid out at 6 mm cells and scaled. */
 const CELL_PX = 36
@@ -28,7 +29,6 @@ const CELL_MM = 6
 const PX_PER_MM = CELL_PX / CELL_MM
 /** Room round the sheet for its outer line. */
 const PAD = 2
-const INK = '#1d1b20'
 const KEYS = ['c', 'd', 'e', 'f', 'g', 'h'] as const
 
 type Props = {
@@ -61,13 +61,13 @@ export function DescriptionsTab({ doc, course, title, selected, onSelect, onEdit
 
   return (
     <div className="flex flex-col gap-2.5 px-3 py-3">
-      <div className="relative" style={{ width, height }} data-testid="description-sheet">
+      <div className="paper relative" style={{ width, height }} data-testid="description-sheet">
         {lines.map((line, row) =>
           line.kind === 'control' && line.controlId === selected ? (
             <span
               key={line.controlId}
               aria-hidden="true"
-              className="absolute bg-[#eaf2f9]"
+              className="absolute bg-select"
               style={{ left: PAD, top: PAD + row * CELL_PX, width: 8 * CELL_PX, height: CELL_PX }}
             />
           ) : null,
@@ -175,7 +175,7 @@ function PrimitiveCanvas({
     canvas.width = Math.round(width * ratio)
     canvas.height = Math.round(height * ratio)
     ctx.clearRect(0, 0, canvas.width, canvas.height)
-    drawPrimitives(ctx, primitives, { transform: transform.map(v => v * ratio) as DeviceTransform, color: INK })
+    drawPrimitives(ctx, primitives, { transform: transform.map(v => v * ratio) as DeviceTransform, color: DESCRIPTION_INK })
   }, [primitives, width, height, transform])
   // The sheet is read through the cell buttons; the canvas only shows it.
   return <canvas ref={ref} className={`pointer-events-none ${className}`} style={{ width, height }} />
@@ -186,7 +186,7 @@ const ICON_TRANSFORM: DeviceTransform = [ICON_PX / CELL_MM, 0, 0, -ICON_PX / CEL
 
 function SymbolIcon({ symbol }: { symbol: DescriptionSymbolDef }) {
   const primitives = useMemo(() => drawDescriptionSymbol(symbol, [0, 0], CELL_MM), [symbol])
-  return <PrimitiveCanvas primitives={primitives} width={ICON_PX} height={ICON_PX} transform={ICON_TRANSFORM} />
+  return <PrimitiveCanvas primitives={primitives} width={ICON_PX} height={ICON_PX} transform={ICON_TRANSFORM} className="paper" />
 }
 
 type Group = { title: string; symbols: DescriptionSymbolDef[] }
@@ -304,7 +304,7 @@ function SymbolPicker({
       ref={ref}
       role="dialog"
       aria-label={title}
-      className="fixed z-20 flex flex-col gap-2 rounded-md border border-field bg-white p-3 shadow-[0_8px_28px_rgba(29,27,32,0.18)]"
+      className="fixed z-20 flex flex-col gap-2 rounded-md border border-field bg-surface p-3 shadow-popover"
       style={{ width: PICKER_WIDTH, maxHeight: height, left: position?.left ?? -9999, top: position?.top ?? 0 }}
       onKeyDown={e => {
         if (e.key === 'Escape') {
@@ -316,7 +316,7 @@ function SymbolPicker({
       {position?.arrow != null && (
         <span
           aria-hidden="true"
-          className="absolute -right-[8px] h-3.5 w-3.5 rotate-45 border-t border-r border-field bg-white"
+          className="absolute -right-[8px] h-3.5 w-3.5 rotate-45 border-t border-r border-field bg-surface"
           style={{ top: position.arrow - 7 }}
         />
       )}

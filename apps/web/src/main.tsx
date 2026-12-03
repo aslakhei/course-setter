@@ -6,6 +6,10 @@ import { App } from './App.tsx'
 import { SessionContext, useSupabaseSession } from './auth/useSession.ts'
 import './i18n.ts'
 import './index.css'
+import { applyTheme, storedTheme } from './lib/theme.ts'
+
+// Before the first render, so a chosen theme does not flash the other one.
+applyTheme(storedTheme())
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, retry: 1 } },

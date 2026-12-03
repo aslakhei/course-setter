@@ -3,6 +3,7 @@ import { Link, Outlet, useLocation, useParams } from 'react-router'
 import { signInWithGoogle, signOut, useSession } from '../auth/useSession.ts'
 import { useMyClubs } from '../lib/api.ts'
 import { NOTICES_URL } from '../lib/links.ts'
+import { THEME_CHOICES, useTheme } from '../lib/theme.ts'
 import { SignedOutPage } from '../pages/SignedOutPage.tsx'
 import { BrandMark } from './BrandMark.tsx'
 import { Menu, menuItemClass } from './Menu.tsx'
@@ -32,7 +33,7 @@ export function AppShell() {
 
   return (
     <div className="min-h-screen">
-      <header className="border-b border-line bg-white">
+      <header className="border-b border-line bg-surface">
         <div className="mx-auto flex h-12 max-w-[1200px] items-center gap-3 px-5">
           <Link to="/" className="flex items-center gap-2 text-[15px] font-bold text-ink no-underline hover:text-ink">
             <span className="text-brand-600">
@@ -40,7 +41,7 @@ export function AppShell() {
             </span>
             {t('app.title')}
           </Link>
-          <span aria-hidden="true" className="text-[#c9c4cb]">
+          <span aria-hidden="true" className="text-faint">
             /
           </span>
           <ClubSwitcher userId={user.id} />
@@ -57,6 +58,7 @@ export function AppShell() {
                   <div className="font-semibold">{name}</div>
                   {user.email && <div className="text-[13px] text-muted">{user.email}</div>}
                 </div>
+                <ThemeSwitch />
                 <Link to="/account" onClick={close} className={menuItemClass}>
                   {t('account.heading')}
                 </Link>
@@ -84,7 +86,7 @@ function PublicShell() {
   const { t } = useTranslation()
   return (
     <div className="min-h-screen">
-      <header className="border-b border-line bg-white">
+      <header className="border-b border-line bg-surface">
         <div className="mx-auto flex h-12 max-w-[1200px] items-center gap-3 px-5">
           <Link to="/" className="flex items-center gap-2 text-[15px] font-bold text-ink no-underline hover:text-ink">
             <span className="text-brand-600">
@@ -103,19 +105,48 @@ function PublicShell() {
   )
 }
 
+/** System, light or dark; stays open, so the change can be seen before the menu closes. */
+function ThemeSwitch() {
+  const { t } = useTranslation()
+  const [theme, setTheme] = useTheme()
+  return (
+    <fieldset className="m-0 flex min-w-0 items-center gap-2 border-0 border-b border-solid border-line px-3 py-2">
+      <legend className="sr-only">{t('theme.label')}</legend>
+      <span aria-hidden="true" className="grow text-[13px] text-muted">
+        {t('theme.label')}
+      </span>
+      <span className="flex rounded border border-field p-0.5">
+        {THEME_CHOICES.map(choice => (
+          <button
+            key={choice}
+            type="button"
+            aria-pressed={theme === choice}
+            onClick={() => setTheme(choice)}
+            className={`h-6 rounded-sm px-2 text-xs ${theme === choice ? 'bg-brand-600 font-semibold text-on-brand' : 'text-body hover:bg-subtle'}`}
+          >
+            {t(`theme.${choice}`)}
+          </button>
+        ))}
+      </span>
+    </fieldset>
+  )
+}
+
 function ClubSwitcher({ userId }: { userId: string }) {
   const { t } = useTranslation()
   const { clubId } = useParams()
   const clubs = useMyClubs(userId)
   const current = clubs.data?.find(c => c.id === clubId)
+  const shown = current?.name ?? t('nav.clubs')
 
   return (
     <Menu
-      label={t('nav.switchClub')}
-      buttonClassName="flex h-8 items-center gap-1.5 rounded bg-[#f3f0f4] px-2 font-semibold text-ink hover:bg-brand-50"
+      // Starts with the text on the button, so it can be said to select it.
+      label={t('nav.switchClub', { shown })}
+      buttonClassName="flex h-8 items-center gap-1.5 rounded bg-subtle px-2 font-semibold text-ink hover:bg-brand-50"
       button={
         <>
-          {current?.name ?? t('nav.clubs')}
+          {shown}
           <Chevron />
         </>
       }

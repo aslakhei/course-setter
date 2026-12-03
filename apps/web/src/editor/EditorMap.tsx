@@ -39,7 +39,8 @@ import View from 'ol/View.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { extentOf, projectionFor, tileSource } from '../components/MapViewer.tsx'
-import { COURSE_PURPLE, type Drawing, primitiveLayer } from './courseLayer.ts'
+import { COURSE_PURPLE, MAP_BLUE, WHITE } from '../lib/printColours.ts'
+import { type Drawing, primitiveLayer } from './courseLayer.ts'
 import {
   drawingGeometry,
   editPoints,
@@ -57,7 +58,7 @@ import {
 } from './state.ts'
 
 /** The selected control (and a control a click would reuse) is drawn in this colour instead of purple. */
-export const HIGHLIGHT = '#0b62a4'
+export const HIGHLIGHT = MAP_BLUE
 /** Extra pick radius around a symbol, in screen pixels. */
 const PICK_PX = 6
 
@@ -105,7 +106,7 @@ type Props = {
 }
 
 const crosshairStyles = [
-  new Style({ image: new RegularShape({ points: 4, radius: 9, radius2: 0, angle: 0, stroke: new Stroke({ color: '#fff', width: 4 }) }) }),
+  new Style({ image: new RegularShape({ points: 4, radius: 9, radius2: 0, angle: 0, stroke: new Stroke({ color: WHITE, width: 4 }) }) }),
   new Style({
     image: new RegularShape({ points: 4, radius: 8, radius2: 0, angle: 0, stroke: new Stroke({ color: HIGHLIGHT, width: 2 }) }),
   }),
@@ -388,7 +389,7 @@ export function EditorMap(props: Props) {
     layers.pool.setDrawings([{ primitives: poolDrawing.filter(p => !isHighlighted(p)), printScale: scale, paint: purple }])
     // Under the course (white would vanish with Multiply), as printed.
     layers.outlines.setDrawings(
-      shown.numberOutline ? [{ primitives: numberOutlines(drawing), printScale: scale, paint: { color: '#ffffff' } }] : [],
+      shown.numberOutline ? [{ primitives: numberOutlines(drawing), printScale: scale, paint: { color: WHITE } }] : [],
     )
 
     // The selected control and its number (and a control a click would reuse) in the highlight colour,
@@ -472,7 +473,7 @@ export function EditorMap(props: Props) {
       role="application"
       aria-label={t('editor.mapLabel')}
       onPointerDown={() => (document.activeElement as HTMLElement | null)?.blur()}
-      className={`absolute inset-0 bg-white focus:outline-none ${placing(tool) || tool === 'bend' ? 'cursor-crosshair' : ''}`}
+      className={`paper absolute inset-0 focus:outline-none ${placing(tool) || tool === 'bend' ? 'cursor-crosshair' : ''}`}
     />
   )
 }
@@ -482,7 +483,7 @@ const vertexStyle = new Style({
     points: 4,
     radius: 6,
     angle: Math.PI / 4,
-    fill: new Fill({ color: '#fff' }),
+    fill: new Fill({ color: WHITE }),
     stroke: new Stroke({ color: HIGHLIGHT, width: 2 }),
   }),
 })

@@ -54,3 +54,7 @@ licensed under the SIL Open Font License 1.1; each licence is next to its font f
   Project Authors: `LICENSE-SourceSerif4.txt`.
 
 Roboto Condensed, Oswald and Source Serif 4 are the static regular and bold instances Google Fonts serves.
+
+The web app's own text uses Manrope (Copyright 2018 The Manrope Project Authors) and IBM Plex Mono
+(Copyright 2017 IBM Corp.), both under the SIL Open Font License 1.1, bundled from the
+`@fontsource-variable/manrope` and `@fontsource/ibm-plex-mono` packages, which include the licence.

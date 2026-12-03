@@ -4,9 +4,7 @@
 import { drawPrimitives, fontsOnPage, type Primitive, type PrintPage, paperToDevice } from '@course-setter/core'
 import { useEffect, useRef, useState } from 'react'
 import { loadFonts } from '../lib/fonts.ts'
-import { COURSE_PURPLE } from './courseLayer.ts'
-
-const MAP_BEIGE = '#f1ecdf'
+import { BLACK, COURSE_PURPLE, MAP_BEIGE, WHITE } from '../lib/printColours.ts'
 
 export function PagePreview({
   page,
@@ -40,14 +38,14 @@ export function PagePreview({
     const ratio = window.devicePixelRatio || 1
     canvas.current.width = Math.round(width * ratio)
     canvas.current.height = Math.round(height * ratio)
-    ctx.fillStyle = '#ffffff'
+    ctx.fillStyle = WHITE
     ctx.fillRect(0, 0, canvas.current.width, canvas.current.height)
     const transform = paperToDevice((width * ratio) / page.size[0], [0, 0], height * ratio)
     const options = { transform, ...(images ? { images } : {}) }
     const map: Primitive = { type: 'path', role: 'layout', commands: page.mapClip, lineWidth: 0, filled: true, color: MAP_BEIGE }
-    drawPrimitives(ctx, [map, ...page.whiteAreas.flatMap(w => w.primitives)], { ...options, color: '#000' })
+    drawPrimitives(ctx, [map, ...page.whiteAreas.flatMap(w => w.primitives)], { ...options, color: BLACK })
     drawPrimitives(ctx, page.course, { ...options, color: COURSE_PURPLE })
-    drawPrimitives(ctx, [...page.mapOutline, ...page.elements.flatMap(e => e.primitives)], { ...options, color: '#000' })
+    drawPrimitives(ctx, [...page.mapOutline, ...page.elements.flatMap(e => e.primitives)], { ...options, color: BLACK })
     if (page.descriptions) {
       const b = page.descriptions.box
       const box: Primitive = {
@@ -56,19 +54,11 @@ export function PagePreview({
         commands: [['M', b.minX, b.minY], ['L', b.maxX, b.minY], ['L', b.maxX, b.maxY], ['L', b.minX, b.maxY], ['Z']],
         lineWidth: 0,
         filled: true,
-        color: '#ffffff',
+        color: WHITE,
       }
-      drawPrimitives(ctx, [box, ...page.descriptions.primitives], { ...options, color: '#000' })
+      drawPrimitives(ctx, [box, ...page.descriptions.primitives], { ...options, color: BLACK })
     }
   }, [page, width, height, images, fontsReady])
 
-  return (
-    <canvas
-      ref={canvas}
-      role="img"
-      aria-label={label}
-      style={{ width, height }}
-      className="block bg-white shadow-[0_1px_4px_rgba(29,27,32,0.25)]"
-    />
-  )
+  return <canvas ref={canvas} role="img" aria-label={label} style={{ width, height }} className="block bg-paper shadow-page" />
 }

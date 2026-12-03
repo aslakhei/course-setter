@@ -23,10 +23,11 @@ import { PMTiles } from 'pmtiles'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatLength } from '../lib/format.ts'
+import { MAP_BLUE, MAP_LABEL_GROUND, WHITE } from '../lib/printColours.ts'
 import { Button } from './ui.tsx'
 
 // Blue, so a measurement or a marker never looks like part of a course (courses are purple).
-const BLUE = '#0b62a4'
+const BLUE = MAP_BLUE
 
 const measureStyle = new Style({
   stroke: new Stroke({ color: BLUE, width: 3 }),
@@ -37,10 +38,10 @@ const markerStyle = (label: string, active: boolean) =>
   new Style({
     image: new Circle({
       radius: 9,
-      fill: new Fill({ color: active ? BLUE : 'rgba(255,255,255,0.85)' }),
+      fill: new Fill({ color: active ? BLUE : MAP_LABEL_GROUND }),
       stroke: new Stroke({ color: BLUE, width: 2 }),
     }),
-    text: new Text({ text: label, font: '600 11px sans-serif', fill: new Fill({ color: active ? '#fff' : BLUE }) }),
+    text: new Text({ text: label, font: '600 11px sans-serif', fill: new Fill({ color: active ? WHITE : BLUE }) }),
   })
 
 export type Marker = { id: string; point: FramePoint; label: string; active?: boolean }
@@ -213,7 +214,7 @@ export function MapViewer({ versionId, grid, tilesUrl, scale, tools = 'measure',
   }
 
   return (
-    <div className="relative h-full min-h-[320px] overflow-hidden rounded-md border border-line bg-white">
+    <div className="relative h-full min-h-[320px] paper overflow-hidden rounded-md border border-line">
       <div ref={target} data-testid={`map-viewer-${versionId}`} className="absolute inset-0" />
       <div className="absolute top-2 right-2 flex gap-1.5">
         {tools === 'measure' && (
@@ -226,7 +227,7 @@ export function MapViewer({ versionId, grid, tilesUrl, scale, tools = 'measure',
         </Button>
       </div>
       {tools === 'measure' && (measuring || length !== null) && (
-        <div className="absolute right-2 bottom-2 flex items-center gap-2 rounded border border-line bg-white/95 px-2.5 py-1.5 text-[13px] shadow-sm">
+        <div className="absolute right-2 bottom-2 flex items-center gap-2 rounded border border-line bg-surface/95 px-2.5 py-1.5 text-[13px] shadow-sm">
           <span data-testid="measured-length" aria-live="polite">
             {length === null ? t('viewer.measureHelp') : formatLength(length, scale)}
           </span>

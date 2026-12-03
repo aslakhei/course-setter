@@ -63,7 +63,7 @@ export function CoursePanel({ state, eventName, onCourse, onSelect, onEdit, onNe
   return (
     <aside
       aria-label={t('editor.course')}
-      className="flex min-h-0 flex-[1_1_320px] flex-col overflow-auto border-l border-line bg-white md:max-w-[340px]"
+      className="flex min-h-0 flex-[1_1_320px] flex-col overflow-auto border-l border-line bg-surface md:max-w-[340px]"
     >
       <div className="flex flex-col gap-2 border-b border-line px-3 py-2.5">
         <label htmlFor="editor-course" className="text-xs text-muted">
@@ -180,7 +180,7 @@ function StopList({
         return (
           <li
             key={`${stop.controlId}-${visit[i]}`}
-            className={`group flex items-center gap-1.5 px-3 py-1 ${i > 0 ? 'border-t border-line-soft' : ''} ${isSelected ? 'bg-[#eaf2f9]' : ''}`}
+            className={`group flex items-center gap-1.5 px-3 py-1 ${i > 0 ? 'border-t border-line-soft' : ''} ${isSelected ? 'bg-select' : ''}`}
           >
             <button type="button" onClick={() => onSelect(stop.controlId)} className="flex grow items-center gap-2 py-0.5 text-left">
               <span className={`w-7 ${stop.number ? 'font-semibold' : 'text-muted'}`}>{stop.number ?? ''}</span>
@@ -241,7 +241,7 @@ function PoolList({ doc, selected, onSelect }: { doc: EventDoc; selected: string
   return (
     <ul className="m-0 list-none p-0 py-1 text-[13px]">
       {sorted.map((control, i) => (
-        <li key={control.id} className={`${i > 0 ? 'border-t border-line-soft' : ''} ${selected === control.id ? 'bg-[#eaf2f9]' : ''}`}>
+        <li key={control.id} className={`${i > 0 ? 'border-t border-line-soft' : ''} ${selected === control.id ? 'bg-select' : ''}`}>
           <button type="button" onClick={() => onSelect(control.id)} className="flex w-full items-center gap-2 px-3 py-1.5 text-left">
             <span className="grow">{stopName(control, t)}</span>
             <span className="text-xs text-muted">
