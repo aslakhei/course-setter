@@ -3,8 +3,9 @@ import { Link, NavLink, Outlet, useOutletContext, useParams } from 'react-router
 import { useSession } from '../auth/useSession.ts'
 import { ClubBadge } from '../components/ClubBadge.tsx'
 import { CourseMotif } from '../components/CourseMotif.tsx'
-import { ErrorMessage, Loading } from '../components/ui.tsx'
+import { ClubStripe, ErrorMessage, Loading } from '../components/ui.tsx'
 import { type Club, type Member, useClub, useMembers } from '../lib/api.ts'
+import { clubColours } from '../lib/clubColours.ts'
 
 export type ClubContext = { club: Club; members: Member[]; me: Member; isAdmin: boolean }
 
@@ -50,6 +51,7 @@ export function ClubLayout() {
     <>
       <div className="relative overflow-hidden text-on-hero [background-image:linear-gradient(100deg,var(--color-hero-from),var(--color-hero-to))]">
         <CourseMotif className="opacity-40" />
+        <ClubStripe colours={clubColours(club.data)} className="absolute inset-x-0 top-0" />
         <div className="relative mx-auto flex max-w-[1200px] flex-col gap-5 px-5 pt-7">
           <div className="flex flex-wrap items-center gap-4">
             <ClubBadge name={club.data.name} logoAssetId={club.data.logoAssetId} colour={club.data.colour} size={60} round />

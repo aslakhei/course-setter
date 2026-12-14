@@ -18,7 +18,7 @@ import {
   useUploadAsset,
 } from '../lib/assets.ts'
 import { formatBytes } from '../lib/format.ts'
-import { Button, ErrorMessage, fieldClass, Loading, Panel } from './ui.tsx'
+import { Button, ErrorMessage, fieldClass, fileInputClass, Loading, Panel } from './ui.tsx'
 
 const KNOWN_ERRORS = ['unsupported_image', 'wrong_type', 'unreadable_image', 'image_too_large'] as const
 
@@ -161,7 +161,7 @@ export function ImageLibrary({
               id={`${titleId}-file`}
               type="file"
               accept={IMAGE_ACCEPT}
-              className="text-[13px] file:mr-2 file:h-8 file:rounded file:border file:border-field file:bg-surface file:px-3 file:font-[inherit]"
+              className={fileInputClass}
               onChange={e => {
                 const chosen = e.target.files?.[0] ?? null
                 setFile(chosen)

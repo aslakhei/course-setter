@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { CopyButton } from '../components/CopyButton.tsx'
-import { Avatar, Button, ErrorMessage, fieldClass, Loading, Panel, visuallyHidden } from '../components/ui.tsx'
+import { RolePill } from '../components/RolePill.tsx'
+import { Avatar, Button, ErrorMessage, fieldClass, Loading, Panel, SectionHeading, visuallyHidden } from '../components/ui.tsx'
 import {
   ApiError,
   type ClubRole,
@@ -23,8 +24,8 @@ import { useClubContext } from './ClubLayout.tsx'
 export function ClubMembersPage() {
   const { isAdmin } = useClubContext()
   return (
-    <main className="mx-auto flex max-w-[1200px] flex-wrap items-start gap-3.5 px-5 pt-4 pb-8">
-      <MembersPanel />
+    <main className="mx-auto flex max-w-[1200px] flex-wrap items-start gap-7 px-5 pt-7 pb-10">
+      <MembersList />
       {isAdmin && <InviteLinksPanel />}
     </main>
   )
@@ -34,7 +35,7 @@ function errorText(error: unknown, t: TFunction): string {
   return error instanceof ApiError && error.code === 'lastAdmin' ? t('members.lastAdmin') : t('common.error')
 }
 
-function MembersPanel() {
+function MembersList() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { club, members, me, isAdmin } = useClubContext()
@@ -56,49 +57,35 @@ function MembersPanel() {
   }
 
   return (
-    <Panel
-      title={
-        <>
-          {t('members.heading')} <span className="font-normal text-muted">{members.length}</span>
-        </>
-      }
-      titleId="members-heading"
-      className="min-w-0 flex-[999_1_560px]"
-      actions={
-        <>
-          <label htmlFor="member-filter" className={visuallyHidden}>
-            {t('members.filterLabel')}
-          </label>
-          <input
-            id="member-filter"
-            type="search"
-            placeholder={t('members.filterPlaceholder')}
-            value={filter}
-            onChange={e => setFilter(e.target.value)}
-            className={`${fieldClass} w-52`}
-          />
-        </>
-      }
-    >
-      {error && (
-        <div className="border-b border-line px-3.5 py-2">
-          <ErrorMessage>{errorText(error, t)}</ErrorMessage>
-        </div>
-      )}
-      <div className="relative overflow-x-auto">
+    <section aria-labelledby="members-heading" className="flex min-w-0 flex-[999_1_560px] flex-col gap-3.5">
+      <SectionHeading id="members-heading" title={t('members.heading')} count={members.length}>
+        <label htmlFor="member-filter" className={visuallyHidden}>
+          {t('members.filterLabel')}
+        </label>
+        <input
+          id="member-filter"
+          type="search"
+          placeholder={t('members.filterPlaceholder')}
+          value={filter}
+          onChange={e => setFilter(e.target.value)}
+          className={`${fieldClass} w-52`}
+        />
+      </SectionHeading>
+      {error && <ErrorMessage>{errorText(error, t)}</ErrorMessage>}
+      <div className="relative overflow-x-auto rounded-xl border border-line bg-surface">
         <table className="w-full min-w-[560px] border-collapse text-[13px]">
           <thead>
-            <tr className="bg-subtle text-left text-muted">
-              <th scope="col" className="px-3.5 py-1.5 font-semibold">
+            <tr className="text-left text-muted">
+              <th scope="col" className="px-4 py-2 font-semibold">
                 {t('members.name')}
               </th>
-              <th scope="col" className="px-3.5 py-1.5 font-semibold">
+              <th scope="col" className="px-4 py-2 font-semibold">
                 {t('members.role')}
               </th>
-              <th scope="col" className="px-3.5 py-1.5 font-semibold">
+              <th scope="col" className="px-4 py-2 font-semibold">
                 {t('members.joined')}
               </th>
-              <th scope="col" className="px-3.5 py-1.5">
+              <th scope="col" className="px-4 py-2">
                 <span className={visuallyHidden}>{t('members.actions')}</span>
               </th>
             </tr>
@@ -108,14 +95,14 @@ function MembersPanel() {
               const self = member.userId === me.userId
               return (
                 <tr key={member.userId} className="border-t border-line-soft">
-                  <td className="px-3.5 py-1.5">
+                  <td className="px-4 py-2">
                     <span className="flex items-center gap-2">
                       <Avatar name={displayName(member)} url={member.avatarUrl} seed={member.userId} />
                       {displayName(member)}
                       {self && <span className="text-muted">{t('common.you')}</span>}
                     </span>
                   </td>
-                  <td className="px-3.5 py-1.5">
+                  <td className="px-4 py-2">
                     {isAdmin && !self ? (
                       <>
                         <label htmlFor={`role-${member.userId}`} className={visuallyHidden}>
@@ -133,11 +120,11 @@ function MembersPanel() {
                         </select>
                       </>
                     ) : (
-                      <span className={member.role === 'admin' ? 'font-semibold' : ''}>{t(`roles.${member.role}`)}</span>
+                      <RolePill role={member.role} />
                     )}
                   </td>
-                  <td className="px-3.5 py-1.5 text-muted">{formatDate(member.joinedAt)}</td>
-                  <td className="px-3.5 py-1.5 text-right">
+                  <td className="px-4 py-2 text-muted">{formatDate(member.joinedAt)}</td>
+                  <td className="px-4 py-2 text-right">
                     {self ? (
                       <Button size="sm" onClick={() => remove(member)} disabled={removeMember.isPending}>
                         {t('members.leave')}
@@ -157,7 +144,7 @@ function MembersPanel() {
         </table>
         {shown.length === 0 && <p className="m-0 px-3.5 py-4 text-muted">{t('members.noMatch')}</p>}
       </div>
-    </Panel>
+    </section>
   )
 }
 

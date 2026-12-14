@@ -57,4 +57,15 @@ test('the club overview shows recent events as cards with date, map, setter and 
   expect(await picture.evaluate(img => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
   await page.getByRole('link', { name: 'Test forest', exact: true }).click()
   await expect(page.getByTestId(/^map-viewer-/)).toBeVisible()
+
+  // The events page shows the same card, with when it was changed, and deletes the event from it.
+  await page.goto(`/clubs/${clubId}/events`)
+  const listed = page.getByTestId('event-card')
+  await expect(listed).toHaveCount(1)
+  await expect(listed).toContainText(/Changed \d+ \w+ \d{4}/)
+  await expect(page.getByRole('heading', { level: 2, name: 'Events 1' })).toBeVisible()
+  page.once('dialog', dialog => void dialog.accept())
+  await listed.getByRole('button', { name: 'Delete Tuesday training' }).click()
+  await expect(listed).toHaveCount(0)
+  await expect(page.getByText('No events yet')).toBeVisible()
 })

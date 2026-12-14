@@ -1,11 +1,11 @@
-import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { CopyButton } from '../components/CopyButton.tsx'
 import { EventCard } from '../components/EventCard.tsx'
 import { CalendarIcon, MapIcon } from '../components/icons.tsx'
 import { MapCard } from '../components/MapCard.tsx'
-import { Avatar, EmptyState, Loading, Panel } from '../components/ui.tsx'
+import { RolePill } from '../components/RolePill.tsx'
+import { Avatar, EmptyState, Loading, Panel, primaryLinkClass, SectionHeading } from '../components/ui.tsx'
 import { inviteUrl, isActive, useInvites } from '../lib/api.ts'
 import { useEvents } from '../lib/events.ts'
 import { formatDate } from '../lib/format.ts'
@@ -46,9 +46,7 @@ export function ClubOverviewPage() {
                   {member.name || t('members.unnamed')}{' '}
                   {member.userId === me.userId && <span className="text-muted">{t('common.you')}</span>}
                 </span>
-                <span className={`text-[13px] ${member.role === 'admin' ? 'font-semibold' : 'text-muted'}`}>
-                  {t(`roles.${member.role}`)}
-                </span>
+                <RolePill role={member.role} />
               </li>
             ))}
           </ul>
@@ -63,18 +61,6 @@ export function ClubOverviewPage() {
 const MAPS_SHOWN = 6
 const EVENTS_SHOWN = 5
 
-/** A section heading with links on the right, as on the overview. */
-function SectionHeading({ id, title, children }: { id: string; title: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-center gap-3">
-      <h2 id={id} className="m-0 grow text-[19px] font-extrabold tracking-[-0.01em] text-ink">
-        {title}
-      </h2>
-      {children}
-    </div>
-  )
-}
-
 function OverviewEvents() {
   const { t } = useTranslation()
   const { club, members } = useClubContext()
@@ -87,10 +73,7 @@ function OverviewEvents() {
         <Link to="events" className="font-semibold no-underline">
           {t('events.all')}
         </Link>
-        <Link
-          to="events"
-          className="flex h-9 items-center rounded-[10px] bg-brand-600 px-4 font-bold text-on-brand no-underline hover:bg-brand-700 hover:text-on-brand"
-        >
+        <Link to="events" className={primaryLinkClass}>
           {t('events.newEvent')}
         </Link>
       </SectionHeading>

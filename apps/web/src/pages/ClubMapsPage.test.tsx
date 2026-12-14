@@ -10,6 +10,8 @@ vi.mock('../lib/maps.ts', async importOriginal => ({
   ...(await importOriginal<typeof import('../lib/maps.ts')>()),
   useMaps: vi.fn(),
   useUploadMap: vi.fn(),
+  // The round picture of the map: not loaded here.
+  useMapThumbnail: vi.fn(() => ({ data: undefined })),
 }))
 
 const version = (extra: Partial<maps.MapVersionSummary>): maps.MapVersionSummary => ({

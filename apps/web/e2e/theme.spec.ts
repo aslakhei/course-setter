@@ -84,15 +84,32 @@ test('the main pages meet WCAG AA in the light and the dark theme, and the map a
     `/clubs/${clubId}/settings`,
     '/account',
     '/help',
+    '/help/livelox',
+  ]
+
+  // An invite link, opened by someone not in the club, and by someone not signed in.
+  await page.goto(`/clubs/${clubId}/members`)
+  await page.getByRole('button', { name: 'Create link' }).click()
+  const inviteUrl = new URL((await page.getByTestId('invite-link').first().textContent()) ?? '').pathname
+  const mo = await createUser('Mo Member')
+  users.push(mo)
+  const moPage = await pageFor(browser, mo)
+  const visitor = await (await browser.newContext()).newPage()
+
+  const checks: [Page, string][] = [
+    ...pages.map((url): [Page, string] => [page, url]),
+    [moPage, inviteUrl],
+    [visitor, '/'],
+    [visitor, inviteUrl],
   ]
   for (const colorScheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme })
-    for (const url of pages) {
-      await page.goto(url)
-      await expect(page.getByRole('heading').first()).toBeVisible()
-      await page.waitForLoadState('networkidle')
+    for (const [p, url] of checks) {
+      await p.emulateMedia({ colorScheme })
+      await p.goto(url)
+      await expect(p.getByRole('heading').first()).toBeVisible()
+      await p.waitForLoadState('networkidle')
       // The map shows the printed colours, not the app's: not part of the check.
-      const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).exclude('.paper').analyze()
+      const result = await new AxeBuilder({ page: p }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).exclude('.paper').analyze()
       const found = result.violations.map(v => `${colorScheme} ${url}: ${v.id} (${v.nodes.map(n => n.target.join(' ')).join(', ')})`)
       expect(found).toEqual([])
     }

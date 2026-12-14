@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Route, Routes } from 'react-router'
 import { AppShell } from './components/AppShell.tsx'
-import { Loading } from './components/ui.tsx'
+import { Loading, PageHeader } from './components/ui.tsx'
 import { AccountPage } from './pages/AccountPage.tsx'
 import { ClubEventsPage } from './pages/ClubEventsPage.tsx'
 import { ClubLayout } from './pages/ClubLayout.tsx'
@@ -70,9 +70,11 @@ export function App() {
 function NotFound() {
   const { t } = useTranslation()
   return (
-    <main className="mx-auto flex max-w-[1200px] flex-col items-start gap-2 px-5 py-6">
-      <h1 className="m-0 text-xl font-bold">{t('notFound.heading')}</h1>
-      <Link to="/">{t('notFound.home')}</Link>
+    <main className="mx-auto flex max-w-[1200px] flex-col items-start gap-3 px-5 pt-8 pb-10">
+      <PageHeader title={t('notFound.heading')} />
+      <Link to="/" className="font-semibold">
+        {t('notFound.home')}
+      </Link>
     </main>
   )
 }

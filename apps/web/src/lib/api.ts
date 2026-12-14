@@ -6,7 +6,15 @@ import type { Database } from './database.types.ts'
 import { supabase } from './supabase.ts'
 
 export type ClubRole = Database['public']['Enums']['club_role']
-export type MyClub = { id: string; name: string; role: ClubRole; logoAssetId: string | null }
+export type MyClub = {
+  id: string
+  name: string
+  role: ClubRole
+  logoAssetId: string | null
+  colour: string | null
+  colour2: string | null
+  colour3: string | null
+}
 /** A club and its branding for print templates (logo: a club library image; colours #rrggbb). */
 export type Club = {
   id: string
@@ -59,9 +67,19 @@ export function useMyClubs(userId: string) {
   return useQuery({
     queryKey: keys.myClubs(userId),
     queryFn: async (): Promise<MyClub[]> => {
-      const result = rows(await supabase.from('club_members').select('role, clubs(id, name, logo_asset_id)').eq('user_id', userId))
+      const result = rows(
+        await supabase.from('club_members').select('role, clubs(id, name, logo_asset_id, colour, colour2, colour3)').eq('user_id', userId),
+      )
       return result
-        .map(r => ({ id: r.clubs.id, name: r.clubs.name, role: r.role, logoAssetId: r.clubs.logo_asset_id }))
+        .map(r => ({
+          id: r.clubs.id,
+          name: r.clubs.name,
+          role: r.role,
+          logoAssetId: r.clubs.logo_asset_id,
+          colour: r.clubs.colour,
+          colour2: r.clubs.colour2,
+          colour3: r.clubs.colour3,
+        }))
         .sort((a, b) => a.name.localeCompare(b.name))
     },
   })
