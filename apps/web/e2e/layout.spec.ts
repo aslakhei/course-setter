@@ -137,9 +137,13 @@ test('layout mode: add and edit elements for every course or one, its own layout
   expect(shape?.offset[0]).toBeGreaterThan(30)
   expect(shape?.offset[0]).toBeLessThan(40)
 
-  // Delete removes the selected element for every course.
+  // Delete removes the selected element for every course; undo brings it back, redo removes it again.
   await page.keyboard.press('Delete')
   await panel.getByRole('tab', { name: 'Layers' }).click()
+  await expect(layers.getByRole('button', { name: 'Shape', exact: true })).toHaveCount(0)
+  await page.keyboard.press('Control+z')
+  await expect(layers.getByRole('button', { name: 'Shape', exact: true })).toHaveCount(1)
+  await page.keyboard.press('Control+y')
   await expect(layers.getByRole('button', { name: 'Shape', exact: true })).toHaveCount(0)
   await waitSaved(page)
   expect((await saved(eventId)).printLayout?.elements.map(e => e.id)).toEqual([text.id])
@@ -342,11 +346,13 @@ test('white areas: drawn with the pen, edited point by point, moved to the page,
   expect(area?.nodes[1]?.at[0]).toBeCloseTo(120, 0)
   expect(area?.nodes[1]?.at[1]).toBeCloseTo(90, 0)
 
-  // Delete it (nothing but the area selected), and undo brings it back.
+  // Delete it (nothing but the area selected), undo brings it back, and redo deletes it again.
   await panel.getByRole('tab', { name: 'Layers' }).click()
   await panel.getByRole('list', { name: 'Layers' }).getByRole('button', { name: 'White area 1', exact: true }).click()
   await page.keyboard.press('Delete')
   await expect(panel.getByRole('list', { name: 'Layers' }).getByRole('button', { name: 'White area 1', exact: true })).toHaveCount(0)
   await page.keyboard.press('Control+z')
   await expect(panel.getByRole('list', { name: 'Layers' }).getByRole('button', { name: 'White area 1', exact: true })).toBeVisible()
+  await page.keyboard.press('Control+y')
+  await expect(panel.getByRole('list', { name: 'Layers' }).getByRole('button', { name: 'White area 1', exact: true })).toHaveCount(0)
 })

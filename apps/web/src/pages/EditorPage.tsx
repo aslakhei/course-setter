@@ -11,7 +11,6 @@ import {
   DEFAULT_CELL_SIZE,
   defaultPage,
   deleteControl,
-  deleteSpecial,
   type EventDoc,
   fieldValues,
   fitCourse,
@@ -84,10 +83,12 @@ import {
   addBend,
   clickAction,
   currentCourse,
+  deleteSelection,
   initialState,
   isDrawingTool,
   isSpecialTool,
   moveBend,
+  nudgeSelection,
   reducer,
   removeBend,
   shapeOf,
@@ -312,6 +313,12 @@ function Editor({
     setLayoutSelected([])
   }
   const [layoutNode, setLayoutNode] = useState<number | null>(null)
+  // After an undo or redo, what is gone from the page is no longer selected.
+  useEffect(() => {
+    if (!printSettings) return
+    const there = (id: string) => id === MAP_LAYER || shownElement(doc, printSettings, id) || whiteAreaOf(doc, printSettings, id)
+    setLayoutSelected(old => (old.every(there) ? old : old.filter(there)))
+  }, [doc, printSettings])
   // Selecting anything lets go of a white area's selected point.
   const selectLayout = useCallback((id: string | null, additive = false) => {
     setLayoutSelected(old => nextSelection(old, id, additive, MAP_LAYER))
@@ -576,25 +583,32 @@ function Editor({
       } else if (e.key === 'Escape') {
         dispatch({ type: 'tool', tool: 'select' })
         dispatch({ type: 'select', controlId: null })
-      } else if ((e.key === 'Delete' || e.key === 'Backspace') && state.selected) {
+      } else if (e.key === 'Delete' || e.key === 'Backspace') {
+        // A special symbol or bend point is deleted; a control leaves the course (with all controls shown,
+        // it is deleted once the setter agrees).
+        const result = deleteSelection(state)
+        if (!result) return
         e.preventDefault()
-        if (doc.specials.some(s => s.id === state.selected)) {
-          edit(deleteSpecial(doc, state.selected), null)
-        } else if (course) {
-          const index = course.controls.lastIndexOf(state.selected)
-          if (index >= 0) edit(removeCourseControl(doc, course.id, index))
-        } else {
-          const control = doc.controls.find(c => c.id === state.selected)
+        if (result.kind === 'edit') edit(result.doc, result.select)
+        else {
+          const control = doc.controls.find(c => c.id === result.controlId)
           if (control && window.confirm(t('editor.deleteControlConfirm', { name: stopName(control, t) })))
             edit(deleteControl(doc, control.id), null)
         }
+      } else if (e.key in ARROWS && !mod) {
+        // Arrow keys move the selection one screen pixel (Shift: ten), whatever the zoom.
+        const [dx, dy] = ARROWS[e.key] as [number, number]
+        const step = (mapView.current?.resolution ?? 1) * (e.shiftKey ? 10 : 1)
+        const next = nudgeSelection(state, [dx * step, dy * step])
+        if (!next) return
+        e.preventDefault()
+        edit(next)
       }
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [
     state,
-    course,
     doc,
     edit,
     t,
@@ -635,6 +649,7 @@ function Editor({
   const selectedShape = shapeOf(doc, state.selected)
   const toolHint = (tool: Tool): string => {
     if (tool === 'select') {
+      if (state.bend) return t('editor.hint.selectBend')
       if (selectedShape && selectedShape.geometry !== 'point') return t('editor.hint.selectSpecial')
       return course ? t('editor.hint.select', { course: course.name }) : t('editor.hint.selectAll')
     }
@@ -792,6 +807,7 @@ function Editor({
               doc={doc}
               course={course}
               selected={state.selected}
+              bend={state.bend}
               tool={state.tool}
               draft={state.draft}
               onClick={onClick}
@@ -803,6 +819,8 @@ function Editor({
               onRemoveBend={(key, index) => course && edit(removeBend(doc, course, key, index))}
               onMoveNumber={(id, offset) => course && edit(setNumberPosition(doc, course.id, id, offset))}
               onHover={setHover}
+              onSelect={controlId => dispatch({ type: 'select', controlId })}
+              onSelectBend={bend => dispatch({ type: 'selectBend', bend })}
               view={mapView}
               viewRequest={viewRequest}
               onRemoveFromCourse={removeFromCourse}
@@ -934,6 +952,9 @@ function Editor({
     </div>
   )
 }
+
+/** Arrow keys as a direction on the map (north up). */
+const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }
 
 const timeFormat = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
 

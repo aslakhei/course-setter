@@ -10,12 +10,14 @@ import {
   type Course,
   courseById,
   createHistory,
+  deleteSpecial,
   type EventDoc,
   type History,
   insertCourseControl,
   legKey,
   legPath,
   MIN_POINTS,
+  moveControl,
   type Point,
   type Primitive,
   pointsFit,
@@ -28,6 +30,7 @@ import {
   type SpecialGeometry,
   type SpecialKind,
   setLegBends,
+  setSpecialPoints,
   undo,
 } from '@course-setter/core'
 
@@ -44,6 +47,9 @@ export const isDrawingTool = (tool: Tool): boolean => tool === 'markedRoute' || 
 /** The shape a drawing tool makes. */
 export const drawingGeometry = (tool: Tool): SpecialGeometry => (isSpecialTool(tool) ? SPECIAL_GEOMETRY[tool] : 'line')
 
+/** A bend point: point `index` of the bends on leg `key` of the course being edited. */
+export type BendRef = { key: string; index: number }
+
 export type EditorState = {
   history: History<EventDoc>
   tool: Tool
@@ -51,6 +57,8 @@ export type EditorState = {
   courseId: string
   /** A control or a special symbol. */
   selected: string | null
+  /** A selected bend point (never at the same time as `selected`). */
+  bend: BendRef | null
   /** The points of a line or area being drawn with a special tool. */
   draft: Point[]
 }
@@ -59,6 +67,7 @@ export type Action =
   | { type: 'tool'; tool: Tool }
   | { type: 'course'; courseId: string }
   | { type: 'select'; controlId: string | null }
+  | { type: 'selectBend'; bend: BendRef }
   | { type: 'edit'; doc: EventDoc; select?: string | null }
   | { type: 'undo' }
   | { type: 'redo' }
@@ -74,7 +83,14 @@ export type Action =
   | { type: 'finishDraft'; id: string }
 
 export function initialState(doc: EventDoc): EditorState {
-  return { history: createHistory(doc), tool: 'select', courseId: doc.courses[0]?.id ?? ALL_CONTROLS, selected: null, draft: [] }
+  return {
+    history: createHistory(doc),
+    tool: 'select',
+    courseId: doc.courses[0]?.id ?? ALL_CONTROLS,
+    selected: null,
+    bend: null,
+    draft: [],
+  }
 }
 
 const exists = (doc: EventDoc, id: string | null) =>
@@ -86,9 +102,11 @@ export function reducer(state: EditorState, action: Action): EditorState {
       // Changing tools drops a line or area that was not finished.
       return { ...state, tool: action.tool, draft: [] }
     case 'course':
-      return { ...state, courseId: action.courseId, selected: null }
+      return { ...state, courseId: action.courseId, selected: null, bend: null }
     case 'select':
-      return { ...state, selected: action.controlId }
+      return { ...state, selected: action.controlId, bend: null }
+    case 'selectBend':
+      return { ...state, selected: null, bend: action.bend }
     case 'draft':
       return { ...state, draft: action.points }
     case 'draftPoint': {
@@ -106,15 +124,15 @@ export function reducer(state: EditorState, action: Action): EditorState {
     case 'edit': {
       const history = record(state.history, action.doc)
       const selected = action.select !== undefined ? action.select : state.selected
-      return { ...state, history, draft: [], ...keepValid(history.present, state.courseId, selected) }
+      return { ...state, history, draft: [], ...keepValid(history.present, state.courseId, selected, state.bend) }
     }
     case 'undo':
     case 'redo': {
       const history = action.type === 'undo' ? undo(state.history) : redo(state.history)
-      return { ...state, history, ...keepValid(history.present, state.courseId, state.selected) }
+      return { ...state, history, ...keepValid(history.present, state.courseId, state.selected, state.bend) }
     }
     case 'load':
-      return { ...state, history: createHistory(action.doc), ...keepValid(action.doc, state.courseId, state.selected) }
+      return { ...state, history: createHistory(action.doc), ...keepValid(action.doc, state.courseId, state.selected, state.bend) }
   }
 }
 
@@ -137,10 +155,15 @@ function finishDraft(state: EditorState, id: string): EditorState {
   return reducer(state, { type: 'edit', doc: addSpecial(doc, { id, kind: kind as SpecialKind, points }), select: id })
 }
 
-/** After undo or a reload, the course or control may be gone: fall back to something that exists. */
-function keepValid(doc: EventDoc, courseId: string, selected: string | null) {
+/** After undo or a reload, the course, control or bend may be gone: fall back to something that exists. */
+function keepValid(doc: EventDoc, courseId: string, selected: string | null, bend: BendRef | null) {
   const course = courseId === ALL_CONTROLS || doc.courses.some(c => c.id === courseId) ? courseId : (doc.courses[0]?.id ?? ALL_CONTROLS)
-  return { courseId: course, selected: exists(doc, selected) ? selected : null }
+  const bends = doc.courses.find(c => c.id === course)?.bends
+  return {
+    courseId: course,
+    selected: exists(doc, selected) ? selected : null,
+    bend: bend && bends?.[bend.key]?.[bend.index] ? bend : null,
+  }
 }
 
 export function currentCourse(state: EditorState): Course | null {
@@ -364,4 +387,45 @@ export function removeBend(doc: EventDoc, course: Course, key: string, index: nu
     to,
     (course.bends[key] ?? []).filter((_, i) => i !== index),
   )
+}
+
+/**
+ * The document with the selection (a control, a marked route, a special symbol or a bend point) moved by
+ * `delta` metres; null when nothing is selected.
+ */
+export function nudgeSelection(state: EditorState, delta: Point): EventDoc | null {
+  const doc = state.history.present
+  const by = (p: Point): Point => [p[0] + delta[0], p[1] + delta[1]]
+  const course = currentCourse(state)
+  if (state.bend && course) {
+    const point = course.bends[state.bend.key]?.[state.bend.index]
+    return point ? moveBend(doc, course, state.bend.key, state.bend.index, by(point)) : null
+  }
+  const special = doc.specials.find(s => s.id === state.selected)
+  if (special) return setSpecialPoints(doc, special.id, special.points.map(by))
+  const control = doc.controls.find(c => c.id === state.selected)
+  return control ? moveControl(doc, control.id, by(control.position)) : null
+}
+
+/**
+ * What Delete does with the selection: a special symbol or bend point is deleted; a control or marked route
+ * leaves the course being edited (it stays in the pool), or, with all controls shown, is to be deleted
+ * once the setter agrees (`confirm`). Null when there is nothing to delete.
+ */
+export function deleteSelection(
+  state: EditorState,
+): { kind: 'edit'; doc: EventDoc; select: string | null } | { kind: 'confirm'; controlId: string } | null {
+  const doc = state.history.present
+  const course = currentCourse(state)
+  if (state.bend && course) {
+    if (!course.bends[state.bend.key]?.[state.bend.index]) return null
+    return { kind: 'edit', doc: removeBend(doc, course, state.bend.key, state.bend.index), select: null }
+  }
+  const id = state.selected
+  if (!id) return null
+  if (doc.specials.some(s => s.id === id)) return { kind: 'edit', doc: deleteSpecial(doc, id), select: null }
+  if (!doc.controls.some(c => c.id === id)) return null
+  if (!course) return { kind: 'confirm', controlId: id }
+  const index = course.controls.lastIndexOf(id)
+  return index >= 0 ? { kind: 'edit', doc: removeCourseControl(doc, course.id, index), select: id } : null
 }

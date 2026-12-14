@@ -14,11 +14,13 @@ import {
   ALL_CONTROLS,
   addBend,
   clickAction,
+  deleteSelection,
   type EditorState,
   editPoints,
   initialState,
   legAt,
   movedPoints,
+  nudgeSelection,
   numberAt,
   reducer,
   routeAt,
@@ -436,5 +438,91 @@ describe('course objects: map issue point, marked route, voluntary crossing poin
     expect(editPoints(shape, [50, 1], 5)).toHaveLength(3)
     expect(routeAt(present(s), null, [50, 3], 5)).toBe(shape.id)
     expect(routeAt(present(s), null, [50, 30], 5)).toBeNull()
+  })
+})
+
+describe('the same editing for every object: select, nudge, delete, undo', () => {
+  /** A course start, control, finish with a bend on the first leg, and a first-aid point. */
+  function setUp() {
+    let s = click(withCourse(), 'start', [0, 0])
+    s = click(s, 'control', [300, 0])
+    s = click(s, 'finish', [600, 0])
+    const [start, control] = courseById(present(s), 'A').controls as [string, string]
+    s = reducer(s, { type: 'edit', doc: addBend(present(s), courseById(present(s), 'A'), 0, 0, [150, 100]) })
+    s = click(s, 'firstAid', [50, 50])
+    s = reducer(s, { type: 'tool', tool: 'select' })
+    return { s, start, control, key: `${start}>${control}`, aid: s.selected as string }
+  }
+
+  it('selects a bend point alone: selecting anything else, or another course, lets go of it', () => {
+    const { s, key, control } = setUp()
+    const bent = reducer(s, { type: 'selectBend', bend: { key, index: 0 } })
+    expect(bent.selected).toBeNull()
+    expect(bent.bend).toEqual({ key, index: 0 })
+    expect(reducer(bent, { type: 'select', controlId: control }).bend).toBeNull()
+    expect(reducer(bent, { type: 'course', courseId: ALL_CONTROLS }).bend).toBeNull()
+  })
+
+  it('nudges a control, a special symbol and a bend point', () => {
+    const { s, control, aid, key } = setUp()
+    const moved = nudgeSelection(reducer(s, { type: 'select', controlId: control }), [2, -1])
+    expect(moved?.controls.find(c => c.id === control)?.position).toEqual([302, -1])
+    expect(nudgeSelection(s, [0, 5])?.specials.find(x => x.id === aid)?.points).toEqual([[50, 55]])
+    const bent = nudgeSelection(reducer(s, { type: 'selectBend', bend: { key, index: 0 } }), [1, 1])
+    expect(bent && courseById(bent, 'A').bends[key]).toEqual([[151, 101]])
+    expect(nudgeSelection(reducer(s, { type: 'select', controlId: null }), [1, 1])).toBeNull()
+  })
+
+  it('nudges a marked route with all its points', () => {
+    let s = withCourse()
+    s = reducer(s, { type: 'tool', tool: 'markedRoute' })
+    for (const p of [
+      [0, 0],
+      [100, 0],
+    ] as [number, number][])
+      s = reducer(s, clickAction(s, p, null, newId, 1) as Action)
+    s = reducer(s, { type: 'finishDraft', id: 'r' })
+    const moved = nudgeSelection(s, [0, 10])
+    expect(moved?.controls.find(c => c.id === 'r')?.route).toEqual([
+      [0, 10],
+      [100, 10],
+    ])
+  })
+
+  it('deletes a bend point and a special symbol; a control leaves the course; undo and redo walk it back and forth', () => {
+    const { s, control, aid, key } = setUp()
+    const bent = reducer(s, { type: 'selectBend', bend: { key, index: 0 } })
+    const noBend = deleteSelection(bent)
+    if (noBend?.kind !== 'edit') throw new Error('expected an edit')
+    let after = reducer(bent, { type: 'edit', doc: noBend.doc, select: noBend.select })
+    expect(courseById(present(after), 'A').bends[key]).toBeUndefined()
+    expect(after.bend).toBeNull()
+    after = reducer(after, { type: 'undo' })
+    expect(courseById(present(after), 'A').bends[key]).toEqual([[150, 100]])
+    after = reducer(after, { type: 'redo' })
+    expect(courseById(present(after), 'A').bends[key]).toBeUndefined()
+
+    const noAid = deleteSelection(s)
+    expect(noAid?.kind === 'edit' && noAid.doc.specials.some(x => x.id === aid)).toBe(false)
+
+    const out = deleteSelection(reducer(s, { type: 'select', controlId: control }))
+    expect(out?.kind === 'edit' && courseById(out.doc, 'A').controls).toHaveLength(2)
+    expect(out?.kind === 'edit' && out.doc.controls.some(c => c.id === control)).toBe(true)
+
+    // With all controls shown, a control is deleted only once the setter agrees.
+    const pool = reducer(reducer(s, { type: 'course', courseId: ALL_CONTROLS }), { type: 'select', controlId: control })
+    expect(deleteSelection(pool)).toEqual({ kind: 'confirm', controlId: control })
+    expect(deleteSelection(reducer(s, { type: 'select', controlId: null }))).toBeNull()
+  })
+
+  it('keeps a selected bend point across undo only while it exists', () => {
+    const { s, key } = setUp()
+    // Undo the first-aid point: the bend is still there and stays selected.
+    let b = reducer(s, { type: 'selectBend', bend: { key, index: 0 } })
+    b = reducer(b, { type: 'undo' })
+    expect(b.bend).toEqual({ key, index: 0 })
+    // Undo the bend itself: nothing is selected.
+    b = reducer(b, { type: 'undo' })
+    expect(b.bend).toBeNull()
   })
 })
