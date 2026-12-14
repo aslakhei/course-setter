@@ -44,6 +44,7 @@ import { type Drawing, primitiveLayer } from './courseLayer.ts'
 import { followView, type MapView, type ViewRequest, zoomStep } from './mapView.ts'
 import { spaceHeld } from './spacePan.ts'
 import {
+  type BendRef,
   drawingGeometry,
   editPoints,
   isControlTool,
@@ -81,6 +82,9 @@ function withShapePoints(doc: EventDoc, id: string, points: Point[]): EventDoc {
   return { ...doc, controls: doc.controls.map(c => (c.id === id && c.route ? { ...c, position: points[0] as Point, route: points } : c)) }
 }
 
+/** What a press with the Select tool takes hold of. */
+type Grab = { kind: 'control' | 'shape'; id: string } | { kind: 'number'; id: string; atMm: Point } | { kind: 'bend'; bend: BendRef }
+
 /** Where the pointer is while placing: `snapTo` is an existing control the click would reuse. */
 export type Hover = { point: Point; snapTo: string | null }
 
@@ -92,6 +96,8 @@ type Props = {
   doc: EventDoc
   course: Course | null
   selected: string | null
+  /** A selected bend point of the course. */
+  bend: BendRef | null
   tool: Tool
   /** Points of a line or area being drawn. */
   draft: Point[]
@@ -105,6 +111,10 @@ type Props = {
   /** A bend point clicked (not dragged) with the bend tool. */
   onRemoveBend: (key: string, index: number) => void
   onHover: (hover: Hover | null) => void
+  /** A press on a control, its number, a special symbol or a marked route with the Select tool; null: on nothing. */
+  onSelect: (id: string | null) => void
+  /** A press on a bend point with the Select tool. */
+  onSelectBend: (bend: BendRef) => void
   /** The view kept across modes. */
   view: RefObject<MapView | null>
   /** Zoom in or out, or show the whole map. */
@@ -121,7 +131,7 @@ const crosshairStyles = [
 ]
 
 export function EditorMap(props: Props) {
-  const { versionId, grid, tilesUrl, mapScale, doc, course, selected, tool, draft } = props
+  const { versionId, grid, tilesUrl, mapScale, doc, course, selected, bend, tool, draft } = props
   const { t } = useTranslation()
   const target = useRef<HTMLDivElement>(null)
   // Course symbols are drawn by primitive layers (white outlines round the numbers, the faint pool, the
@@ -245,14 +255,36 @@ export function EditorMap(props: Props) {
       const shownHere = d.specials.filter(s => specialShownOn(s, c?.id ?? null))
       return specialAt(shownHere, coordinate, PICK_PX * resolution() + 0.5 * metresPerMm, 2.5 * metresPerMm + PICK_PX * resolution())
     }
-    const hitBend = (coordinate: Point) => {
+    /** A bend point on one of the course's legs under the pointer. */
+    const hitBend = (coordinate: Point): BendRef | null => {
       const c = latest.current.course
       if (!c) return null
       for (const [key, points] of Object.entries(c.bends)) {
+        if (!c.controls.some((id, i) => legKey(id, c.controls[i + 1] ?? '') === key)) continue
         const index = points.findIndex(p => Math.hypot(p[0] - coordinate[0], p[1] - coordinate[1]) <= PICK_PX * 1.5 * resolution())
         if (index >= 0) return { key, index }
       }
       return null
+    }
+
+    /**
+     * What a press with the Select tool takes hold of: the selected object if it is under the pointer, else
+     * a control (or marked route), a bend point, a number (in the all-controls view, a code: its control),
+     * or a special symbol.
+     */
+    const grabAt = (coordinate: Point): Grab | null => {
+      const { doc: d, course: c, selected: sel } = latest.current
+      const control = hitControl(coordinate)
+      const number = hitNumber(coordinate)
+      const special = hitSpecial(coordinate)
+      const whole = (id: string): Grab => (shapeOf(d, id) ? { kind: 'shape', id } : { kind: 'control', id })
+      if (sel && number?.id === sel && c) return { kind: 'number', id: sel, atMm: number.atMm }
+      if (sel && (control === sel || special === sel)) return whole(sel)
+      if (control) return whole(control)
+      const bendHit = hitBend(coordinate)
+      if (bendHit) return { kind: 'bend', bend: bendHit }
+      if (number) return c ? { kind: 'number', id: number.id, atMm: number.atMm } : whole(number.id)
+      return special ? whole(special) : null
     }
 
     let dragging: Drag | null = null
@@ -268,27 +300,34 @@ export function EditorMap(props: Props) {
         const press = e.originalEvent as PointerEvent
         if (press.shiftKey || press.ctrlKey || press.metaKey || spaceHeld()) return false
         if (t === 'select') {
-          // Only the selected control (or its number) can be dragged; anything else pans the map, and a
-          // click selects it first. No accidental moves while panning.
-          const selectedId = latest.current.selected
-          if (!selectedId) return false
-          const shape = shapeOf(latest.current.doc, selectedId)
-          if (shape) {
-            // One of its points, or the whole symbol or route.
-            const index = vertexAt(shape, coordinate, PICK_PX * 1.5 * resolution())
-            const onIt =
-              hitSpecial(coordinate) === selectedId || routeAt(latest.current.doc, [selectedId], coordinate, PICK_PX * resolution())
-            if (index === null && !onIt) return false
-            dragging = { kind: 'shape', id: selectedId, index, point: coordinate, from: coordinate }
+          // A press on anything selects it and a drag moves it, as in Layout mode; a press on nothing pans.
+          const { doc: d, selected: sel } = latest.current
+          // The selected line, area or route: by one of its points first.
+          const shape = shapeOf(d, sel)
+          const index = shape ? vertexAt(shape, coordinate, PICK_PX * 1.5 * resolution()) : null
+          if (shape && index !== null) {
+            dragging = { kind: 'shape', id: shape.id, index, point: coordinate, from: coordinate }
             return true
           }
-          const number = hitNumber(coordinate)
-          if (number && number.id === selectedId) {
-            dragging = { kind: 'number', id: number.id, point: coordinate, from: coordinate, startMm: number.atMm }
+          const grab = grabAt(coordinate)
+          if (!grab) {
+            // On nothing: let go of the selection, and the map pans.
+            latest.current.onSelect(null)
+            return false
+          }
+          const at = { point: coordinate, from: coordinate }
+          if (grab.kind === 'bend') {
+            latest.current.onSelectBend(grab.bend)
+            dragging = { kind: 'bend', ...grab.bend, ...at }
             return true
           }
-          if (hitControl(coordinate) !== selectedId) return false
-          dragging = { kind: 'control', id: selectedId, point: coordinate, from: coordinate }
+          latest.current.onSelect(grab.id)
+          dragging =
+            grab.kind === 'number'
+              ? { kind: 'number', id: grab.id, startMm: grab.atMm, ...at }
+              : grab.kind === 'shape'
+                ? { kind: 'shape', id: grab.id, index: null, ...at }
+                : { kind: 'control', id: grab.id, ...at }
           return true
         }
         if (t === 'bend') {
@@ -325,13 +364,12 @@ export function EditorMap(props: Props) {
           const original = d.controls.find(x => x.id === done.id)?.position
           if (original && moved)
             latest.current.onMoveControl(done.id, [original[0] + done.point[0] - done.from[0], original[1] + done.point[1] - done.from[1]])
-          else latest.current.onClick(done.point, done.id, null, 0)
         } else if (done.kind === 'number') {
           if (moved && c) latest.current.onMoveNumber(done.id, numberOffset(d, c, done))
-          else latest.current.onClick(done.point, done.id, null, 0)
         } else if (moved) {
           latest.current.onMoveBend(done.key, done.index, done.point)
-        } else {
+        } else if (latest.current.tool === 'bend') {
+          // With the Bend leg tool, a click on a bend point removes it (with Select, the press selected it).
           latest.current.onRemoveBend(done.key, done.index)
         }
         return false
@@ -381,6 +419,11 @@ export function EditorMap(props: Props) {
     // While placing: preview the symbol at the pointer, or snapped onto a control the click would reuse.
     map.on('pointermove', e => {
       const t = latest.current.tool
+      // With Select, a move cursor over what a press would take hold of (none while Space pans).
+      if (t === 'select' && !e.dragging) {
+        const style = (map.getTargetElement() as HTMLElement).style
+        style.cursor = !spaceHeld() && grabAt(e.coordinate as Point) ? 'move' : ''
+      }
       if (!placing(t) || e.dragging) return
       const point = e.coordinate as Point
       const next = { point, snapTo: isControlTool(t) ? hitControl(point, t) : null }
@@ -447,7 +490,8 @@ export function EditorMap(props: Props) {
         centre.setStyle(crosshairStyles)
         handles.push(centre)
       }
-      if (shape && shape.geometry !== 'point') handles.push(...shape.points.slice(shape.geometry === 'direction' ? 1 : 0).map(vertexHandle))
+      if (shape && shape.geometry !== 'point')
+        handles.push(...shape.points.slice(shape.geometry === 'direction' ? 1 : 0).map(p => vertexHandle(p)))
     }
 
     if (isDrawingTool(tool) || isSpecialTool(tool)) {
@@ -477,7 +521,7 @@ export function EditorMap(props: Props) {
           paint: { color: COURSE_PURPLE, lineDash: [4, 3] },
         })
       }
-      handles.push(...draft.map(vertexHandle))
+      handles.push(...draft.map(p => vertexHandle(p)))
     } else if (hover && !hover.snapTo && isControlTool(tool)) {
       // A preview of the new symbol at the pointer, when the click would not reuse a control.
       const ghost = { id: 'preview', kind: tool, code: tool === 'control' ? nextFreeCode(shown) : null, position: hover.point }
@@ -485,16 +529,20 @@ export function EditorMap(props: Props) {
       marks.push({ primitives: preview, printScale: scale, paint: { color: COURSE_PURPLE, lineDash: [4, 3] } })
     }
 
+    // The selected bend point, filled.
+    const bendPoint = bend && tool === 'select' ? shownCourse?.bends[bend.key]?.[bend.index] : undefined
+    if (bendPoint) handles.push(vertexHandle(bendPoint, true))
+
     if (tool === 'bend' && shownCourse) {
       for (const [key, points] of Object.entries(shownCourse.bends)) {
         if (!shownCourse.controls.some((id, i) => legKey(id, shownCourse.controls[i + 1] ?? '') === key)) continue
-        handles.push(...points.map(vertexHandle))
+        handles.push(...points.map(p => vertexHandle(p)))
       }
     }
     layers.marks.setDrawings(marks)
     layers.overlay.clear(true)
     layers.overlay.addFeatures(handles)
-  }, [layers, shown, shownCourse, selected, hover, tool, draft, mapScale])
+  }, [layers, shown, shownCourse, selected, bend, hover, tool, draft, mapScale])
 
   return (
     <div
@@ -520,10 +568,20 @@ const vertexStyle = new Style({
   }),
 })
 
-/** A square handle on a point that can be dragged (a bend, a point of a line or area). */
-function vertexHandle(p: Point): Feature {
+const vertexSelectedStyle = new Style({
+  image: new RegularShape({
+    points: 4,
+    radius: 7,
+    angle: Math.PI / 4,
+    fill: new Fill({ color: HIGHLIGHT }),
+    stroke: new Stroke({ color: WHITE, width: 2 }),
+  }),
+})
+
+/** A square handle on a point that can be dragged (a bend, a point of a line or area); filled when selected. */
+function vertexHandle(p: Point, selected = false): Feature {
   const handle = new Feature(new OlPoint(p))
-  handle.setStyle(vertexStyle)
+  handle.setStyle(selected ? vertexSelectedStyle : vertexStyle)
   return handle
 }
 

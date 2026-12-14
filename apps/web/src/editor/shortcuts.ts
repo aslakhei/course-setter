@@ -74,6 +74,9 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: 'finishLine', keys: 'Enter', modes: DRAWING, group: 'edit', label: 'shortcuts.finishLine' },
   { id: 'removePoint', keys: 'Backspace', modes: DRAWING, group: 'edit', label: 'shortcuts.removePoint' },
   { id: 'escape', keys: 'Esc', modes: DRAWING, group: 'edit', label: 'shortcuts.escape' },
+  { id: 'drag', keys: 'Drag', modes: DRAWING, group: 'edit', label: 'shortcuts.drag' },
+  { id: 'nudgeMap', keys: 'Arrow keys', modes: COURSES, group: 'edit', label: 'shortcuts.nudgeMap' },
+  { id: 'nudgeMapFar', keys: 'Shift+arrow keys', modes: COURSES, group: 'edit', label: 'shortcuts.nudgeMapFar' },
   { id: 'nudge', keys: 'Arrow keys', modes: ['layout'], group: 'edit', label: 'shortcuts.nudge' },
   { id: 'nudgeFar', keys: 'Shift+arrow keys', modes: ['layout'], group: 'edit', label: 'shortcuts.nudgeFar' },
 
