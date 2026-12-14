@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useSession } from '../auth/useSession.ts'
-import { BrandMark } from '../components/BrandMark.tsx'
 import { Button, ErrorMessage, Loading } from '../components/ui.tsx'
+import { WelcomeCard } from '../components/WelcomeCard.tsx'
 import { useAcceptInvite, useInviteInfo } from '../lib/api.ts'
 import { SignedOutPage } from './SignedOutPage.tsx'
 
@@ -53,7 +53,8 @@ function InviteCard() {
     } else {
       body = (
         <>
-          <p className="m-0">{t('invite.valid', { club: clubName })}</p>
+          <span className="text-[22px] leading-tight font-extrabold tracking-[-0.01em] text-ink">{clubName}</span>
+          <p className="m-0 text-body">{t('invite.valid', { club: clubName })}</p>
           {accept.isError && <ErrorMessage>{t('invite.unknown')}</ErrorMessage>}
           <Button
             variant="primary"
@@ -69,16 +70,10 @@ function InviteCard() {
   }
 
   return (
-    <main className="flex justify-center px-4 py-16">
-      <div className="flex w-full max-w-md flex-col items-start gap-4 rounded-md border border-line bg-surface p-8 [&>button]:self-stretch">
-        <h1 className="m-0 flex items-center gap-2 text-lg font-bold">
-          <span className="text-brand-600">
-            <BrandMark size={22} />
-          </span>
-          {t('invite.heading')}
-        </h1>
+    <main className="flex min-h-screen items-center justify-center px-4 py-10">
+      <WelcomeCard heading={<h1 className="m-0 text-[22px] leading-snug font-extrabold tracking-[-0.01em]">{t('invite.heading')}</h1>}>
         {body}
-      </div>
+      </WelcomeCard>
     </main>
   )
 }

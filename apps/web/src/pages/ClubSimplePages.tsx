@@ -9,7 +9,7 @@ import { useDeleteClub } from '../lib/account.ts'
 import { useRenameClub } from '../lib/api.ts'
 import { useClubContext } from './ClubLayout.tsx'
 
-const pageClass = 'mx-auto flex max-w-[1200px] flex-col gap-3.5 px-5 pt-4 pb-8'
+const pageClass = 'mx-auto flex max-w-[1200px] flex-col gap-5 px-5 pt-7 pb-10'
 
 export function ClubSettingsPage() {
   const { t } = useTranslation()
@@ -75,7 +75,7 @@ function DeleteClub({ clubId, clubName }: { clubId: string; clubName: string }) 
   const remove = useDeleteClub(clubId)
   const [typed, setTyped] = useState('')
   return (
-    <Panel title={t('settings.deleteHeading')} titleId="club-delete-heading" className="max-w-xl">
+    <Panel title={t('settings.deleteHeading')} titleId="club-delete-heading" className="max-w-xl" danger>
       <div className="flex flex-col gap-2 px-3.5 py-3">
         <p className="m-0 text-[14px]">{t('settings.deleteHelp')}</p>
         <label htmlFor="club-delete-name" className="text-[13px] font-semibold">

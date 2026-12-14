@@ -116,7 +116,7 @@ test('a file that is not a map fails with an explanation for the admin', async (
   await page.goto('/')
   await page.getByLabel('Club name').fill(`${clubName} 2`)
   await page.getByRole('button', { name: 'Create club' }).click()
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: `${clubName} 2` })).toBeVisible()
   const clubId = page.url().split('/clubs/')[1] ?? ''
   await page.goto(`/clubs/${clubId}/maps`)
 
@@ -143,7 +143,7 @@ test('a new version that cannot be lined up automatically is lined up by matchin
   await page.goto('/')
   await page.getByLabel('Club name').fill(`${clubName} 3`)
   await page.getByRole('button', { name: 'Create club' }).click()
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: `${clubName} 3` })).toBeVisible()
   const clubId = page.url().split('/clubs/')[1] ?? ''
 
   // Version 1: the OCAD test map.

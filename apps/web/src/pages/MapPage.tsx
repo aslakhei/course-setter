@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { VersionStatus, versionLabel } from '../components/MapCard.tsx'
 import { MapViewer } from '../components/MapViewer.tsx'
 import { Button, ErrorMessage, fieldClass, Loading } from '../components/ui.tsx'
 import { formatDate } from '../lib/format.ts'
@@ -18,7 +19,7 @@ import {
   useTilesUrl,
 } from '../lib/maps.ts'
 import { useClubContext } from './ClubLayout.tsx'
-import { UploadPanel, VersionStatus, versionLabel } from './ClubMapsPage.tsx'
+import { UploadPanel } from './ClubMapsPage.tsx'
 
 /** /clubs/:clubId/maps/:mapId?version=<id>: one map in the viewer. */
 export function MapPage() {
@@ -54,7 +55,10 @@ export function MapPage() {
   return (
     <main className="mx-auto flex max-w-[1600px] flex-col gap-2.5 px-5 pt-3 pb-5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <Link to=".." relative="path" className="text-[13px]">
+        <Link to=".." relative="path" className="flex items-center gap-1 font-semibold no-underline">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
+            <path d="M15 6l-6 6 6 6" />
+          </svg>
           {t('maps.backToMaps')}
         </Link>
         <MapName map={map} clubId={club.id} isAdmin={isAdmin} />

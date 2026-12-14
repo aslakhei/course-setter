@@ -33,6 +33,7 @@
   },
   "clubs": {
     "heading": "Your clubs",
+    "emptyTitle": "No clubs yet",
     "empty": "You are not in a club yet. Create one, or ask an admin of your club for an invite link.",
     "createHeading": "Create a club",
     "createHelp": "You become the club's first admin and can invite the other members.",
@@ -159,9 +160,9 @@
     "map": "Map",
     "create": "Create event",
     "mapOption": "{{map}} · version {{version}}",
-    "onMap": "{{map}} · version {{version}}",
     "updated": "Changed {{date}}",
     "delete": "Delete",
+    "deleteNamed": "Delete {{event}}",
     "deleteConfirm": "Delete {{event}} and all its courses? This cannot be undone.",
     "notFound": "This event does not exist, or you do not have access to it.",
     "backToEvents": "All events",
@@ -204,7 +205,7 @@
     "expires": "Expires {{date}}",
     "expired": "Expired {{date}}",
     "revoked": "Revoked {{date}}",
-    "linkLabel": "Invite link"
+    "linkLabel": "invite link"
   },
   "settings": {
     "heading": "Club settings",
@@ -577,7 +578,6 @@
   },
   "account": {
     "heading": "Your account",
-    "signedInAs": "Signed in as",
     "fromGoogle": "Signed in with Google. Your name and picture come from your Google account.",
     "dataHeading": "Your data",
     "dataHelp": "Download everything Course setter stores about you: your account, your clubs and what you have made or saved in them, as a JSON file.",

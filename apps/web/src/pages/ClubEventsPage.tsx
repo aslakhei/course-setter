@@ -1,9 +1,10 @@
 import { type FormEvent, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate } from 'react-router'
+import { useNavigate } from 'react-router'
 import { useSession } from '../auth/useSession.ts'
+import { EventCard } from '../components/EventCard.tsx'
 import { CalendarIcon } from '../components/icons.tsx'
-import { Button, EmptyState, ErrorMessage, fieldClass, Loading, Panel } from '../components/ui.tsx'
+import { Button, EmptyState, ErrorMessage, fieldClass, Loading, Panel, SectionHeading } from '../components/ui.tsx'
 import { type EventSummary, useCreateEvent, useDeleteEvent, useEvents } from '../lib/events.ts'
 import { formatDate } from '../lib/format.ts'
 import { latestReady, useMaps } from '../lib/maps.ts'
@@ -11,73 +12,74 @@ import { useClubContext } from './ClubLayout.tsx'
 
 export function ClubEventsPage() {
   return (
-    <main className="mx-auto flex max-w-[1200px] flex-wrap items-start gap-3.5 px-5 pt-4 pb-8">
-      <EventsPanel />
+    <main className="mx-auto flex max-w-[1200px] flex-wrap items-start gap-7 px-5 pt-7 pb-10">
+      <EventsList />
       <CreateEventPanel />
     </main>
   )
 }
 
-function EventsPanel() {
+function EventsList() {
   const { t } = useTranslation()
-  const { club } = useClubContext()
+  const { club, members } = useClubContext()
   const events = useEvents(club.id)
+  const nameOf = (userId: string | null) => members.find(m => m.userId === userId)?.name || null
   return (
-    <Panel title={t('events.heading')} titleId="events-heading" className="flex-[999_1_560px]">
+    <section aria-labelledby="events-heading" className="flex min-w-0 flex-[999_1_560px] flex-col gap-3.5">
+      <SectionHeading id="events-heading" title={t('events.heading')} {...(events.data ? { count: events.data.length } : {})} />
       {events.isError ? (
-        <div className="px-3.5 py-3">
-          <ErrorMessage>{t('common.error')}</ErrorMessage>
-        </div>
+        <ErrorMessage>{t('common.error')}</ErrorMessage>
       ) : events.data === undefined ? (
         <Loading label={t('common.loading')} />
       ) : events.data.length === 0 ? (
-        <EmptyState
-          icon={
-            <span className="text-faint">
-              <CalendarIcon />
-            </span>
-          }
-          title={t('events.empty')}
-        >
-          {t('events.emptyHelp')}
-        </EmptyState>
+        <div className="rounded-xl border border-line bg-surface">
+          <EmptyState
+            icon={
+              <span className="text-faint">
+                <CalendarIcon />
+              </span>
+            }
+            title={t('events.empty')}
+          >
+            {t('events.emptyHelp')}
+          </EmptyState>
+        </div>
       ) : (
-        <ul className="m-0 list-none p-0">
-          {events.data.map((event, i) => (
-            <EventRow key={event.id} event={event} first={i === 0} />
+        <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+          {events.data.map(event => (
+            <li key={event.id}>
+              <EventCard
+                event={event}
+                setter={nameOf(event.createdBy)}
+                to={event.id}
+                note={t('events.updated', { date: formatDate(event.updatedAt) })}
+                actions={<DeleteEvent event={event} />}
+              />
+            </li>
           ))}
         </ul>
       )}
-    </Panel>
+    </section>
   )
 }
 
-export function EventRow({ event, first, linkPrefix = '' }: { event: EventSummary; first: boolean; linkPrefix?: string }) {
+/** Admins delete any event, others the ones they made. */
+function DeleteEvent({ event }: { event: EventSummary }) {
   const { t } = useTranslation()
   const session = useSession()
   const { club, isAdmin } = useClubContext()
   const remove = useDeleteEvent(club.id)
-  const canDelete = isAdmin || event.createdBy === session?.user.id
+  if (!isAdmin && event.createdBy !== session?.user.id) return null
   return (
-    <li className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2.5 ${first ? '' : 'border-t border-line-soft'}`}>
-      <Link to={`${linkPrefix}${event.id}`} className="font-semibold">
-        {event.name}
-      </Link>
-      {event.date && <span className="text-[13px]">{formatDate(event.date)}</span>}
-      <span className="text-[13px] text-muted">{t('events.onMap', { map: event.mapName, version: event.mapVersion })}</span>
-      <span className="grow" />
-      <span className="text-xs text-muted">{t('events.updated', { date: formatDate(event.updatedAt) })}</span>
-      {canDelete && !linkPrefix && (
-        <Button
-          size="sm"
-          variant="danger"
-          disabled={remove.isPending}
-          onClick={() => window.confirm(t('events.deleteConfirm', { event: event.name })) && remove.mutate(event.id)}
-        >
-          {t('events.delete')}
-        </Button>
-      )}
-    </li>
+    <Button
+      size="sm"
+      variant="danger"
+      aria-label={t('events.deleteNamed', { event: event.name })}
+      disabled={remove.isPending}
+      onClick={() => window.confirm(t('events.deleteConfirm', { event: event.name })) && remove.mutate(event.id)}
+    >
+      {t('events.delete')}
+    </Button>
   )
 }
 

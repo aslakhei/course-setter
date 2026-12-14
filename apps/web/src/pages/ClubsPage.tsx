@@ -2,10 +2,12 @@ import { type FormEvent, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 import { useSession } from '../auth/useSession.ts'
+import { BrandMark } from '../components/BrandMark.tsx'
 import { ClubBadge } from '../components/ClubBadge.tsx'
-import { Button, ErrorMessage, fieldClass, Loading, Panel } from '../components/ui.tsx'
+import { Button, ClubStripe, EmptyState, ErrorMessage, fieldClass, fileInputClass, Loading, PageHeader, Panel } from '../components/ui.tsx'
 import { type MyClub, useMyClubs } from '../lib/api.ts'
 import { assetKindOf, IMAGE_ACCEPT, MAX_IMAGE_BYTES } from '../lib/assets.ts'
+import { clubColours } from '../lib/clubColours.ts'
 import { readableTextOn } from '../lib/contrast.ts'
 import { type CreateStage, useCreateClub } from '../lib/createClub.ts'
 import { formatBytes } from '../lib/format.ts'
@@ -20,35 +22,61 @@ export function ClubsPage() {
 export function ClubsView({ clubs, failed }: { clubs: MyClub[] | undefined; failed: boolean }) {
   const { t } = useTranslation()
   return (
-    <main className="mx-auto flex max-w-[1200px] flex-wrap items-start gap-3.5 px-5 py-6">
-      <Panel title={t('clubs.heading')} titleId="clubs-heading" className="min-w-0 flex-[999_1_480px]">
-        {failed ? (
-          <div className="px-3.5 py-4">
+    <main className="mx-auto flex max-w-[1200px] flex-col gap-6 px-5 pt-8 pb-10">
+      <PageHeader title={t('clubs.heading')} subtitle={t('app.tagline')} />
+      <div className="flex flex-wrap items-start gap-7">
+        <section aria-label={t('clubs.heading')} className="min-w-0 flex-[999_1_480px]">
+          {failed ? (
             <ErrorMessage>{t('common.error')}</ErrorMessage>
-          </div>
-        ) : clubs === undefined ? (
-          <Loading label={t('common.loading')} />
-        ) : clubs.length === 0 ? (
-          <p className="m-0 px-3.5 py-6 text-body">{t('clubs.empty')}</p>
-        ) : (
-          <ul className="m-0 list-none p-0">
-            {clubs.map((club, i) => (
-              <li key={club.id} className={i > 0 ? 'border-t border-line-soft' : ''}>
-                <Link
-                  to={`/clubs/${club.id}`}
-                  className="flex items-center gap-3 px-3.5 py-2.5 text-ink no-underline hover:bg-subtle hover:text-ink"
-                >
-                  <ClubBadge name={club.name} logoAssetId={club.logoAssetId} size={32} />
-                  <span className="grow font-semibold">{club.name}</span>
-                  <span className="text-[13px] text-muted">{t(`roles.${club.role}`)}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Panel>
-      <CreateClubPanel />
+          ) : clubs === undefined ? (
+            <Loading label={t('common.loading')} />
+          ) : clubs.length === 0 ? (
+            <div className="rounded-xl border border-line bg-surface">
+              <EmptyState
+                icon={
+                  <span className="text-faint">
+                    <BrandMark size={28} />
+                  </span>
+                }
+                title={t('clubs.emptyTitle')}
+              >
+                {t('clubs.empty')}
+              </EmptyState>
+            </div>
+          ) : (
+            <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-3.5 p-0">
+              {clubs.map(club => (
+                <li key={club.id}>
+                  <ClubCard club={club} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        <CreateClubPanel />
+      </div>
     </main>
+  )
+}
+
+/** A club as a card: a stripe in its colours, its mark, name and the user's role in it. */
+function ClubCard({ club }: { club: MyClub }) {
+  const { t } = useTranslation()
+  return (
+    <Link
+      to={`/clubs/${club.id}`}
+      data-testid="club-card"
+      className="flex h-full flex-col overflow-hidden rounded-xl border border-line bg-surface text-ink no-underline hover:border-brand-200 hover:text-ink"
+    >
+      <ClubStripe colours={clubColours(club)} />
+      <span className="flex items-center gap-3.5 p-4">
+        <ClubBadge name={club.name} logoAssetId={club.logoAssetId} colour={club.colour} size={48} />
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="text-[15px] font-bold break-words">{club.name}</span>
+          <span className="text-[13px] font-medium text-muted">{t(`roles.${club.role}`)}</span>
+        </span>
+      </span>
+    </Link>
   )
 }
 
@@ -97,7 +125,7 @@ function CreateClubPanel() {
           id="club-logo"
           type="file"
           accept={IMAGE_ACCEPT}
-          className="text-[13px]"
+          className={fileInputClass}
           onChange={e => {
             setLogo(e.target.files?.[0] ?? null)
             setColours([])

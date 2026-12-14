@@ -3,10 +3,10 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { useSession } from '../auth/useSession.ts'
 import { ImageLibrary } from '../components/ImageLibrary.tsx'
-import { Avatar, Button, ErrorMessage, Panel } from '../components/ui.tsx'
+import { Avatar, Button, ErrorMessage, PageHeader, Panel } from '../components/ui.tsx'
 import { downloadMyData, OnlyAdmin, useDeleteAccount } from '../lib/account.ts'
 
-const pageClass = 'mx-auto flex max-w-[1200px] flex-col gap-3.5 px-5 pt-4 pb-8'
+const pageClass = 'mx-auto flex max-w-[1200px] flex-col gap-5 px-5 pt-8 pb-10'
 
 /** /account: who you are signed in as, your images, downloading your data and deleting your account. */
 export function AccountPage() {
@@ -36,17 +36,16 @@ export function AccountPage() {
 
   return (
     <main className={pageClass}>
-      <h1 className="m-0 text-xl font-bold">{t('account.heading')}</h1>
-      <Panel title={t('account.signedInAs')} titleId="account-who" className="max-w-xl">
-        <div className="flex items-center gap-3 px-3.5 py-3">
-          <Avatar name={name} url={avatarUrl} seed={user.id} size={40} />
-          <div className="flex flex-col">
-            <span className="font-semibold">{name}</span>
-            {user.email && <span className="text-[13px] text-muted">{user.email}</span>}
-            <span className="text-[13px] text-muted">{t('account.fromGoogle')}</span>
-          </div>
-        </div>
-      </Panel>
+      <PageHeader
+        before={<Avatar name={name} url={avatarUrl} seed={user.id} size={56} />}
+        title={t('account.heading')}
+        subtitle={
+          <>
+            {[name, user.email].filter(Boolean).join(' · ')}
+            <span className="block text-[13px]">{t('account.fromGoogle')}</span>
+          </>
+        }
+      />
 
       <ImageLibrary
         scope={{ scope: 'personal' }}
@@ -66,7 +65,7 @@ export function AccountPage() {
         </div>
       </Panel>
 
-      <Panel title={t('account.deleteHeading')} titleId="account-delete" className="max-w-xl">
+      <Panel title={t('account.deleteHeading')} titleId="account-delete" className="max-w-xl" danger>
         <div className="flex flex-col items-start gap-2 px-3.5 py-3">
           <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-[14px]">
             <li>{t('account.deleteGone')}</li>

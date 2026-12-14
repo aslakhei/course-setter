@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { expect, test } from '@playwright/test'
+import { expect, type Locator, test } from '@playwright/test'
 import { admin, createUser, deleteUsers, pageFor, type TestUser } from './users.ts'
 
 const users: TestUser[] = []
@@ -116,6 +116,14 @@ test('a new club gets its logo, and club colours chosen from the logo', async ({
   const { data: club } = await admin.from('clubs').select('logo_asset_id, colour, colour2, colour3').eq('name', logoClubName).single()
   expect(club).toMatchObject({ colour: yellow, colour2: green, colour3: null })
   expect(club?.logo_asset_id).toBeTruthy()
-  // The club mark shows the logo.
+  // The club mark shows the logo; the header and the club's card on the clubs list carry its colours.
   await expect(page.getByTestId('club-mark').locator('img')).toBeVisible()
+  const rgb = (hex: string) => `rgb(${[1, 3, 5].map(i => Number.parseInt(hex.slice(i, i + 2), 16)).join(', ')})`
+  const stripeColours = (stripe: Locator) =>
+    stripe.locator('span').evaluateAll(parts => parts.map(p => getComputedStyle(p).backgroundColor))
+  expect(await stripeColours(page.getByTestId('club-stripe'))).toEqual([rgb(yellow ?? ''), rgb(green ?? '')])
+  await page.goto('/')
+  const card = page.getByTestId('club-card').filter({ hasText: logoClubName })
+  await expect(card.getByTestId('club-mark').locator('img')).toBeVisible()
+  expect(await stripeColours(card.getByTestId('club-stripe'))).toEqual([rgb(yellow ?? ''), rgb(green ?? '')])
 })

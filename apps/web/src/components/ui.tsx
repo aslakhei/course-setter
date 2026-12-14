@@ -2,10 +2,10 @@ import { type ButtonHTMLAttributes, type ReactNode, useState } from 'react'
 import { readableTextOn } from '../lib/contrast.ts'
 
 const buttonBase =
-  'inline-flex items-center justify-center gap-1.5 rounded font-[inherit] whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-60'
+  'inline-flex items-center justify-center gap-1.5 rounded-lg font-[inherit] whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-60'
 
 const buttonVariants = {
-  primary: 'bg-brand-600 font-semibold text-on-brand hover:bg-brand-700',
+  primary: 'bg-brand-600 font-bold text-on-brand hover:bg-brand-700',
   secondary: 'border border-field bg-surface text-ink hover:bg-subtle',
   danger: 'text-danger hover:bg-danger-soft',
 } as const
@@ -25,30 +25,99 @@ export function Button({ variant = 'secondary', size = 'md', className = '', typ
   return <button type={type} className={`${buttonBase} ${buttonVariants[variant]} ${buttonSizes[size]} ${className}`} {...props} />
 }
 
-/** A bordered box with a title row, the building block of every page. */
+/** A link that looks like the primary button, as "New event". */
+export const primaryLinkClass =
+  'inline-flex h-9 items-center justify-center rounded-[10px] bg-brand-600 px-4 font-bold whitespace-nowrap text-on-brand no-underline hover:bg-brand-700 hover:text-on-brand'
+
+/**
+ * A bordered box with a title row, for forms and settings beside the lists. `danger` (deleting a club or
+ * an account) gets a red border and title.
+ */
 export function Panel({
   title,
   titleId,
   actions,
   children,
   className = '',
+  danger = false,
 }: {
   title: ReactNode
   titleId: string
   actions?: ReactNode
   children: ReactNode
   className?: string
+  danger?: boolean
 }) {
   return (
-    <section aria-labelledby={titleId} className={`min-w-0 rounded-xl border border-line bg-surface ${className}`}>
-      <div className="flex min-h-10 flex-wrap items-center gap-2 border-b border-line px-3.5 py-1.5">
-        <h2 id={titleId} className="grow text-sm font-semibold">
+    <section
+      aria-labelledby={titleId}
+      className={`min-w-0 rounded-xl border bg-surface ${danger ? 'border-danger/40' : 'border-line'} ${className}`}
+    >
+      <div className={`flex min-h-11 flex-wrap items-center gap-2 border-b px-3.5 py-1.5 ${danger ? 'border-danger/40' : 'border-line'}`}>
+        <h2 id={titleId} className={`m-0 grow text-[15px] font-bold ${danger ? 'text-danger' : ''}`}>
           {title}
         </h2>
         {actions}
       </div>
       {children}
     </section>
+  )
+}
+
+/** The heading of a page outside a club (the club pages have the club header): large, with a line under it. */
+export function PageHeader({
+  title,
+  subtitle,
+  before,
+  actions,
+}: {
+  title: ReactNode
+  subtitle?: ReactNode
+  /** Shown left of the title, as the account picture. */
+  before?: ReactNode
+  actions?: ReactNode
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-4">
+      {before}
+      <div className="flex min-w-0 grow flex-col gap-1">
+        <h1 className="m-0 text-[28px] leading-tight font-extrabold tracking-[-0.02em] text-ink">{title}</h1>
+        {subtitle && <span className="font-medium text-muted">{subtitle}</span>}
+      </div>
+      {actions}
+    </div>
+  )
+}
+
+/** A section heading with an optional count and links or actions on the right, as on the club overview. */
+export function SectionHeading({ id, title, count, children }: { id: string; title: string; count?: number; children?: ReactNode }) {
+  return (
+    <div className="flex min-h-9 flex-wrap items-center gap-3">
+      <h2 id={id} className="m-0 grow text-[19px] font-extrabold tracking-[-0.01em] text-ink">
+        {title}
+        {count !== undefined && (
+          <>
+            {' '}
+            <span className="ml-1 text-[15px] font-semibold text-muted">{count}</span>
+          </>
+        )}
+      </h2>
+      {children}
+    </div>
+  )
+}
+
+/** A thin bar in the club's colours, split evenly between them; nothing when it has none. */
+export function ClubStripe({ colours, className = '' }: { colours: string[]; className?: string }) {
+  if (colours.length === 0) return null
+  return (
+    <span aria-hidden="true" data-testid="club-stripe" className={`flex h-1 ${className}`}>
+      {colours.map((colour, i) => (
+        // Colours need not be different.
+        // biome-ignore lint/suspicious/noArrayIndexKey: the list is only shown, never reordered
+        <span key={i} className="grow" style={{ backgroundColor: colour }} />
+      ))}
+    </span>
   )
 }
 
@@ -152,6 +221,10 @@ export function Loading({ label }: { label: string }) {
 }
 
 export const fieldClass =
-  'h-8 rounded border border-field bg-surface px-2 font-[inherit] text-[13px] text-ink placeholder:text-muted focus:border-brand-600 focus:outline-none'
+  'h-8 rounded-lg border border-field bg-surface px-2 font-[inherit] text-[13px] text-ink placeholder:text-muted focus:border-brand-600 focus:outline-none'
+
+/** A file input whose "Choose file" button looks like the secondary button. */
+export const fileInputClass =
+  'text-[13px] file:mr-2 file:h-8 file:cursor-pointer file:rounded-lg file:border file:border-solid file:border-field file:bg-surface file:px-3 file:font-[inherit] file:text-ink hover:file:bg-subtle'
 
 export const visuallyHidden = 'sr-only'

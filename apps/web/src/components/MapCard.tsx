@@ -1,9 +1,10 @@
 import { TILE_SIZE } from '@course-setter/core'
+import type { TFunction } from 'i18next'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { type ClubMap, latestReady, useMapThumbnail } from '../lib/maps.ts'
-import { VersionStatus, versionLabel } from '../pages/ClubMapsPage.tsx'
+import { formatScale } from '../lib/format.ts'
+import { type ClubMap, latestReady, type MapVersionSummary, uploadAbandoned, useMapThumbnail } from '../lib/maps.ts'
 
 /**
  * A map as a card: a round picture of it, its name and its newest ready version. The name is the link
@@ -15,7 +16,7 @@ export function MapCard({ map, to }: { map: ClubMap; to: string }) {
   const newest = map.versions[0]
   const pending = newest && newest.status !== 'ready' ? newest : undefined
   return (
-    <div className="relative flex items-center gap-3.5 rounded-xl border border-line bg-surface p-2.5 has-[a:hover]:border-brand-200">
+    <div className="relative flex h-full items-center gap-3.5 rounded-xl border border-line bg-surface p-2.5 has-[a:hover]:border-brand-200">
       <MapThumb versionId={ready?.id} />
       <span className="flex min-w-0 flex-col gap-0.5">
         {ready ? (
@@ -73,4 +74,43 @@ export function MapThumb({ versionId }: { versionId: string | undefined }) {
       )}
     </span>
   )
+}
+
+export function versionLabel(v: MapVersionSummary, t: TFunction): string {
+  return [t('maps.version', { number: v.version }), v.scale ? formatScale(v.scale) : null, t(`maps.kind.${v.kind}`)]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+export function VersionStatus({ version, mapId, linkPrefix = '' }: { version: MapVersionSummary; mapId: string; linkPrefix?: string }) {
+  const { t } = useTranslation()
+  if (uploadAbandoned(version)) {
+    return <span className="text-[13px] text-danger">{t('maps.uploadAbandoned', { number: version.version, file: version.fileName })}</span>
+  }
+  if (version.status === 'uploading' || version.status === 'processing') {
+    return (
+      <span className="text-[13px] text-muted" role="status">
+        {t('maps.processing', { number: version.version, file: version.fileName })}
+      </span>
+    )
+  }
+  if (version.status === 'needs_alignment') {
+    return (
+      <span className="text-[13px] text-body">
+        {t('maps.needsAlignment', { number: version.version })}{' '}
+        <Link to={`${linkPrefix}${mapId}/align/${version.id}`}>{t('maps.lineUp')}</Link>
+      </span>
+    )
+  }
+  if (version.status === 'failed') {
+    const known = ['not_ocad', 'unsupported_ocad_version', 'not_pdf', 'unreadable_file', 'empty_map'] as const
+    const code = known.find(c => c === version.errorCode)
+    return (
+      <span className="text-[13px] text-danger">
+        {t('maps.failed', { number: version.version, file: version.fileName })}{' '}
+        {code ? t(`maps.errors.${code}`) : t('maps.errors.processing_failed')}
+      </span>
+    )
+  }
+  return null
 }
