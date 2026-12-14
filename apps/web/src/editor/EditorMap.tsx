@@ -41,7 +41,8 @@ import { useTranslation } from 'react-i18next'
 import { extentOf, projectionFor, tileSource } from '../components/MapViewer.tsx'
 import { COURSE_PURPLE, MAP_BLUE, WHITE } from '../lib/printColours.ts'
 import { type Drawing, primitiveLayer } from './courseLayer.ts'
-import { followView, type MapView } from './mapView.ts'
+import { followView, type MapView, type ViewRequest, zoomStep } from './mapView.ts'
+import { spaceHeld } from './spacePan.ts'
 import {
   drawingGeometry,
   editPoints,
@@ -106,6 +107,10 @@ type Props = {
   onHover: (hover: Hover | null) => void
   /** The view kept across modes. */
   view: RefObject<MapView | null>
+  /** Zoom in or out, or show the whole map. */
+  viewRequest: ViewRequest | null
+  /** Ctrl+click on a control: take it out of the shown course. */
+  onRemoveFromCourse: (controlId: string) => void
 }
 
 const crosshairStyles = [
@@ -133,6 +138,19 @@ export function EditorMap(props: Props) {
   const [hover, setHover] = useState<Hover | null>(null)
   const latest = useRef(props)
   latest.current = props
+  const olMap = useRef<OlMap | null>(null)
+  // Zoom keys and "whole map": each request once, none left over from before the map opened.
+  const seenRequest = useRef(props.viewRequest?.id)
+  const requestId = props.viewRequest?.id
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per request
+  useEffect(() => {
+    const request = latest.current.viewRequest
+    const map = olMap.current
+    if (!request || !map || request.id === seenRequest.current) return
+    seenRequest.current = request.id
+    if (request.view === 'fit') map.getView().fit(extentOf(latest.current.grid), { padding: [24, 24, 24, 24], duration: 150 })
+    else zoomStep(map, request.view === 'in' ? 1 : -1)
+  }, [requestId])
 
   const printScale = course?.printScale ?? mapScale
   const sizes = symbolSizes(doc.standard, printScale)
@@ -187,6 +205,7 @@ export function EditorMap(props: Props) {
       ]),
       interactions: defaultInteractions({ doubleClickZoom: false }),
     })
+    olMap.current = map
     // The view the other modes left, or the whole map.
     if (!followView(map, latest.current.view, target.current)) map.getView().fit(extent, { padding: [24, 24, 24, 24] })
     const resolution = () => map.getView().getResolution() ?? 1
@@ -244,8 +263,10 @@ export function EditorMap(props: Props) {
       handleDownEvent: (e: MapBrowserEvent) => {
         const coordinate = e.coordinate as Point
         const { tool: t } = latest.current
-        // Shift+click edits points (see the click handler): no dragging.
-        if ((e.originalEvent as PointerEvent).shiftKey) return false
+        // Shift+click edits points and Ctrl+click takes a control out of the course (see the click
+        // handler), and Space pans: no dragging.
+        const press = e.originalEvent as PointerEvent
+        if (press.shiftKey || press.ctrlKey || press.metaKey || spaceHeld()) return false
         if (t === 'select') {
           // Only the selected control (or its number) can be dragged; anything else pans the map, and a
           // click selects it first. No accidental moves while panning.
@@ -321,8 +342,15 @@ export function EditorMap(props: Props) {
     // Every click counts at once: setters place controls in quick succession, so no waiting to rule out
     // a double click (and no double-click zoom in the editor).
     map.on('click', e => {
-      if (Date.now() - handledUpAt < 300) return
+      if (Date.now() - handledUpAt < 300 || spaceHeld()) return
       const coordinate = e.coordinate as Point
+      // Ctrl+click (Cmd on a Mac) on a control, as in OCAD: out of the course, whatever the tool.
+      const press = e.originalEvent as PointerEvent
+      if (press.ctrlKey || press.metaKey) {
+        const control = hitControl(coordinate)
+        if (control) latest.current.onRemoveFromCourse(control)
+        return
+      }
       const { doc: d, course: c, tool: t, selected: s } = latest.current
       // Shift+click on the selected line, area or marked route: removes the point clicked, or adds one
       // on an edge.

@@ -10,7 +10,32 @@
     "copy": "Copy",
     "copied": "Copied",
     "save": "Save",
-    "saved": "Saved"
+    "saved": "Saved",
+    "close": "Close"
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "open": "Keyboard shortcuts",
+    "groups": {
+      "tools": "Tools",
+      "edit": "Editing",
+      "view": "Map",
+      "modes": "Modes"
+    },
+    "lastTool": "The last tool used to place something",
+    "delete": "Remove the selection (from the course, or from the page)",
+    "removeFromCourse": "Remove a control from the course",
+    "finishLine": "Finish a line, area or white area",
+    "removePoint": "Take back the last point",
+    "escape": "Stop drawing, go back to Select, let go of the selection",
+    "nudge": "Move the selection 1 mm",
+    "nudgeFar": "Move the selection 5 mm",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "fit": "The whole map, or the whole page in Print and Layout",
+    "pan": "Move the map, also with a tool chosen or over the page",
+    "help": "This list",
+    "typing": "Keys without Ctrl do nothing while you type in a field."
   },
   "auth": {
     "signInWithGoogle": "Sign in with Google",

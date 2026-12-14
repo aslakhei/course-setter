@@ -5,6 +5,7 @@ import { type FormEvent, type KeyboardEvent, type ReactNode, useId, useState } f
 import { useTranslation } from 'react-i18next'
 import { Button, fieldClass } from '../components/ui.tsx'
 import { formatKm } from './CoursePanel.tsx'
+import { ariaKeysOf, withKeys } from './shortcuts.ts'
 import { ALL_CONTROLS } from './state.ts'
 
 export const MODES = ['courses', 'print', 'layout'] as const
@@ -69,6 +70,8 @@ export function EditorPanel({
             key={m}
             type="button"
             aria-pressed={m === mode}
+            title={withKeys(t(`editor.mode.${m}`), `mode-${m}`)}
+            aria-keyshortcuts={ariaKeysOf(`mode-${m}`)}
             disabled={m !== 'courses' && !canPrint}
             onClick={() => m !== mode && onMode(m)}
             className={`flex h-9 items-center justify-center gap-1.5 rounded-lg text-[13px] disabled:text-faint ${m === mode ? 'bg-surface font-semibold text-brand-700 shadow-sm' : 'text-body enabled:hover:text-ink'}`}

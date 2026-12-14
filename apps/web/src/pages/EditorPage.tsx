@@ -74,9 +74,12 @@ import {
   shownElement,
   whiteAreaOf,
 } from '../editor/layout.ts'
-import type { MapView } from '../editor/mapView.ts'
+import type { MapView, ViewRequest } from '../editor/mapView.ts'
 import { type LayoutEditing, PrintMap } from '../editor/PrintMap.tsx'
 import { PrintBar, PrintPanel } from '../editor/PrintView.tsx'
+import { ShortcutsDialog } from '../editor/ShortcutsDialog.tsx'
+import { type Command, commandFor, type ViewCommand, withKeys } from '../editor/shortcuts.ts'
+import { useSpacePan } from '../editor/spacePan.ts'
 import {
   addBend,
   clickAction,
@@ -210,7 +213,16 @@ function Editor({
   const [layoutTab, setLayoutTab] = useState<LayoutTab>('layers')
   // Where the map is looked at, kept across modes; and "Whole page" presses in Print and Layout.
   const mapView = useRef<MapView | null>(null)
-  const [wholePage, setWholePage] = useState(0)
+  // Zoom in, out or to the whole map or page, from keys and buttons.
+  const [viewRequest, setViewRequest] = useState<ViewRequest | null>(null)
+  const requestView = (view: ViewCommand) => setViewRequest(old => ({ id: (old?.id ?? 0) + 1, view }))
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  useSpacePan()
+  // The last tool used to place something, for P (as in OCAD); a control until one is used.
+  const lastTool = useRef<Tool>('control')
+  useEffect(() => {
+    if (state.tool !== 'select') lastTool.current = state.tool
+  }, [state.tool])
   const [layoutSelected, setLayoutSelected] = useState<string[]>([])
   // Drawing a white area with the pen, and the selected point of a selected white area.
   const [pen, setPen] = useState<Pen | null>(null)
@@ -363,6 +375,23 @@ function Editor({
     }
     setParams(next === 'courses' ? {} : { mode: next })
   }
+  /** Runs a shortcut's command. */
+  const runCommand = useRef<(command: Command) => void>(() => {})
+  runCommand.current = command => {
+    if (command.kind === 'tool') dispatch({ type: 'tool', tool: command.tool })
+    else if (command.kind === 'lastTool') dispatch({ type: 'tool', tool: lastTool.current })
+    else if (command.kind === 'mode') {
+      // Print and Layout need a page, as the mode switch does.
+      if (command.mode !== shownMode && (command.mode === 'courses' || printCourse)) setMode(command.mode)
+    } else if (command.kind === 'view') requestView(command.view)
+    else setShortcutsOpen(true)
+  }
+  /** Ctrl+click on a control: out of the shown course (if it is in it). */
+  const removeFromCourse = (controlId: string) => {
+    if (!course) return
+    const index = course.controls.lastIndexOf(controlId)
+    if (index >= 0) edit(removeCourseControl(doc, course.id, index))
+  }
 
   // A newer ready version of the map, and whether the courses can be moved to it.
   const links = useVersionLinks(version.mapId)
@@ -413,6 +442,13 @@ function Editor({
         target.closest('textarea, [contenteditable="true"]') ||
         (target instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit'].includes(target.type))
       if (typing || target.closest('[role="dialog"]')) return
+      // The shortcuts' commands (tools, modes, zoom, the list); a drop-down keeps its letters for choosing.
+      const command = target instanceof HTMLSelectElement ? null : commandFor(e, shownMode)
+      if (command) {
+        e.preventDefault()
+        runCommand.current(command)
+        return
+      }
       const mod = e.ctrlKey || e.metaKey
       // Layout mode: arrow keys move the selected elements (Shift: 5 mm), Delete removes them (only this
       // course: hides them there), Escape lets go of them.
@@ -556,7 +592,23 @@ function Editor({
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [state, course, doc, edit, t, printing, layoutMode, printCourse, printSettings, layoutSelected, appliesTo, pen, finishPen, layoutNode])
+  }, [
+    state,
+    course,
+    doc,
+    edit,
+    t,
+    printing,
+    layoutMode,
+    shownMode,
+    printCourse,
+    printSettings,
+    layoutSelected,
+    appliesTo,
+    pen,
+    finishPen,
+    layoutNode,
+  ])
 
   const takeTheirs = async () => {
     setResolving(true)
@@ -644,6 +696,14 @@ function Editor({
             ))}
           <span className="grow" />
           <SaveState status={autosave.status} savedAt={autosave.savedAt} />
+          <Button
+            aria-label={t('shortcuts.open')}
+            title={withKeys(t('shortcuts.open'), 'help')}
+            aria-keyshortcuts="?"
+            onClick={() => setShortcutsOpen(true)}
+          >
+            ?
+          </Button>
           <Button onClick={() => setAccessOpen(true)}>{t('editor.invite')}</Button>
         </div>
         {layoutMode ? (
@@ -687,7 +747,7 @@ function Editor({
                 ),
               )
             }}
-            onWholePage={() => setWholePage(n => n + 1)}
+            onWholePage={() => requestView('fit')}
             undo={undo}
           />
         ) : (
@@ -721,7 +781,7 @@ function Editor({
               }
               layout={layoutEditing}
               view={mapView}
-              wholePage={wholePage}
+              viewRequest={viewRequest}
             />
           ) : (
             <EditorMap
@@ -744,6 +804,8 @@ function Editor({
               onMoveNumber={(id, offset) => course && edit(setNumberPosition(doc, course.id, id, offset))}
               onHover={setHover}
               view={mapView}
+              viewRequest={viewRequest}
+              onRemoveFromCourse={removeFromCourse}
             />
           )}
         </main>
@@ -867,6 +929,7 @@ function Editor({
           onClose={() => setTemplatesOpen(false)}
         />
       )}
+      {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
       {accessOpen && <AccessDialog event={event} clubMembers={members} onClose={() => setAccessOpen(false)} />}
     </div>
   )

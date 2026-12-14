@@ -68,8 +68,9 @@ import { formatScale } from '../lib/format.ts'
 import { BLACK, COURSE_PURPLE, MAP_BLUE, MAP_DIM, MAP_PINK, WHITE } from '../lib/printColours.ts'
 import { primitiveLayer } from './courseLayer.ts'
 import { areaCoordinates, type Pen, whiteAreasOf } from './layout.ts'
-import { followView, type MapView } from './mapView.ts'
+import { followView, type MapView, type ViewRequest, zoomStep } from './mapView.ts'
 import { dragged, formatPaper, type Grab, grabAt, groundPoints, groundRing } from './print.ts'
+import { spaceHeld } from './spacePan.ts'
 
 /** What the Layout mode needs from the print view. */
 export type LayoutEditing = {
@@ -110,12 +111,12 @@ type Props = {
   layout?: LayoutEditing | null
   /** The view kept across modes. */
   view: RefObject<MapView | null>
-  /** Counts "Whole page" presses: each one shows the whole page again. */
-  wholePage: number
+  /** Zoom in or out, or show the whole page. */
+  viewRequest: ViewRequest | null
 }
 
-/** What the view is fitted to: another course's page, the paper changing size, or "Whole page". */
-const fitKey = (p: Props) => [p.course.id, p.versionId, p.settings.paper, p.settings.orientation, p.wholePage].join('|')
+/** What the view is fitted to: another course's page, or the paper changing size. */
+const fitKey = (p: Props) => [p.course.id, p.versionId, p.settings.paper, p.settings.orientation].join('|')
 
 type Drag = { grab: Grab; from: Point; point: Point }
 /** Dragging an element (moving it, or resizing it by a handle): its box as it would be dropped. */
@@ -354,6 +355,8 @@ export function PrintMap(props: Props) {
     olMap.addInteraction(
       new PointerInteraction({
         handleDownEvent: (e: MapBrowserEvent) => {
+          // Space pans, over the page too.
+          if (spaceHeld()) return false
           const point = e.coordinate as Point
           const editing = latest.current.props.layout
           const shift = (e.originalEvent as PointerEvent).shiftKey
@@ -533,6 +536,11 @@ export function PrintMap(props: Props) {
     // The pointer shows what can be moved or resized.
     const element = target.current
     olMap.on('pointermove', e => {
+      // Space held: the hand from the style sheet.
+      if (spaceHeld()) {
+        element.style.cursor = ''
+        return
+      }
       const point = e.coordinate as Point
       if (latest.current.props.layout?.pen) {
         element.style.cursor = 'crosshair'
@@ -562,19 +570,36 @@ export function PrintMap(props: Props) {
       if (i instanceof DoubleClickZoom) i.setActive(!layoutOn)
     })
   }, [layoutOn])
-  // Show the whole page when the map opens (unless another mode left a view), when another course's page
-  // is shown, when the paper changes size, and on "Whole page"; not when switching between Print and Layout.
-  const key = fitKey(props)
-  useEffect(() => {
+  /** Shows the whole page. */
+  const fitPage = (m: OlMap, duration = 0) => {
     const { props: p, shown: s } = latest.current
-    const m = map.current
-    if (!m || (fitted.current?.map === m && fitted.current.key === key)) return
-    fitted.current = { map: m, key }
     const e = pageGroundArea(p.course, s)
     // The map may not have measured its element yet.
     m.updateSize()
-    m.getView().fit([e.minX, e.minY, e.maxX, e.maxY], { size: m.getSize(), padding: [56, 40, 40, 40] })
+    m.getView().fit([e.minX, e.minY, e.maxX, e.maxY], { size: m.getSize(), padding: [56, 40, 40, 40], duration })
+  }
+  // Show the whole page when the map opens (unless another mode left a view), when another course's page
+  // is shown and when the paper changes size; not when switching between Print and Layout.
+  const key = fitKey(props)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fitPage reads the latest props
+  useEffect(() => {
+    const m = map.current
+    if (!m || (fitted.current?.map === m && fitted.current.key === key)) return
+    fitted.current = { map: m, key }
+    fitPage(m)
   }, [key])
+  // Zoom keys and "Whole page": each request once, none left over from before the map opened.
+  const seenRequest = useRef(props.viewRequest?.id)
+  const requestId = props.viewRequest?.id
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once per request
+  useEffect(() => {
+    const request = latest.current.props.viewRequest
+    const m = map.current
+    if (!request || !m || request.id === seenRequest.current) return
+    seenRequest.current = request.id
+    if (request.view === 'fit') fitPage(m, 150)
+    else zoomStep(m, request.view === 'in' ? 1 : -1)
+  }, [requestId])
 
   // The course, as in the editor.
   useEffect(() => {
