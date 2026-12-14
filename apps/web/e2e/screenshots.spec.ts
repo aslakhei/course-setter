@@ -64,6 +64,8 @@ test('screenshots of every page in both themes', async ({ browser }) => {
     ['map', page, mapUrl],
     ['events', page, `/clubs/${clubId}/events`],
     ['editor', page, eventUrl],
+    ['editor-print', page, `${eventUrl}?mode=print`],
+    ['editor-layout', page, `${eventUrl}?mode=layout`],
     ['members', page, `/clubs/${clubId}/members`],
     ['settings', page, `/clubs/${clubId}/settings`],
     ['account', page, '/account'],

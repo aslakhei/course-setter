@@ -54,7 +54,7 @@ test('club images: an admin adds a logo, and a print layout with it makes a PDF'
     .single()
   if (event.error) throw event.error
   await admin.from('event_revisions').insert({ event_id: event.data.id, revision: 1, doc })
-  await page.goto(`/clubs/${clubId}/events/${event.data.id}?view=print`)
+  await page.goto(`/clubs/${clubId}/events/${event.data.id}?mode=print`)
   await page.getByRole('button', { name: 'Make PDF' }).click()
   await expect(page.getByTestId('export').getByRole('button', { name: /^Download/ })).toBeVisible({ timeout: JOB_WAIT })
 

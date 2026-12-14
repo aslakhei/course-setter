@@ -36,11 +36,12 @@ import type MapBrowserEvent from 'ol/MapBrowserEvent.js'
 import VectorSource from 'ol/source/Vector.js'
 import { Fill, RegularShape, Stroke, Style } from 'ol/style.js'
 import View from 'ol/View.js'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { extentOf, projectionFor, tileSource } from '../components/MapViewer.tsx'
 import { COURSE_PURPLE, MAP_BLUE, WHITE } from '../lib/printColours.ts'
 import { type Drawing, primitiveLayer } from './courseLayer.ts'
+import { followView, type MapView } from './mapView.ts'
 import {
   drawingGeometry,
   editPoints,
@@ -103,6 +104,8 @@ type Props = {
   /** A bend point clicked (not dragged) with the bend tool. */
   onRemoveBend: (key: string, index: number) => void
   onHover: (hover: Hover | null) => void
+  /** The view kept across modes. */
+  view: RefObject<MapView | null>
 }
 
 const crosshairStyles = [
@@ -184,7 +187,8 @@ export function EditorMap(props: Props) {
       ]),
       interactions: defaultInteractions({ doubleClickZoom: false }),
     })
-    map.getView().fit(extent, { padding: [24, 24, 24, 24] })
+    // The view the other modes left, or the whole map.
+    if (!followView(map, latest.current.view, target.current)) map.getView().fit(extent, { padding: [24, 24, 24, 24] })
     const resolution = () => map.getView().getResolution() ?? 1
 
     /** The control under the pointer; while placing, only controls of the kind being placed count. */

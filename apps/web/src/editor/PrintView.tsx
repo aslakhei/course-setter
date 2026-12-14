@@ -1,5 +1,5 @@
-// The print view's toolbar (which course's page is shown, paper, orientation) and panel (which courses
-// to print, one PDF or one per course, making the PDF and downloading recent ones).
+// Print mode: the bar above the map (fit, reset, show the whole page) and the panel (the page's paper,
+// scale and look in tabs, and which pages to print, making the PDF and downloading recent ones).
 import {
   ALL_CONTROLS,
   type Course,
@@ -15,7 +15,7 @@ import {
   type PrintSettings,
   safeFileName,
 } from '@course-setter/core'
-import { useMemo, useState } from 'react'
+import { type ReactNode, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Button, ErrorMessage, fieldClass } from '../components/ui.tsx'
@@ -24,8 +24,10 @@ import { saveFile } from '../lib/download.ts'
 import { downloadUrl, type ExportSummary, isPending, useExports, useRequestExport } from '../lib/exports.ts'
 import { formatScale } from '../lib/format.ts'
 import { formatKm } from './CoursePanel.tsx'
+import { PanelFooter, PanelHead, PanelSection, PanelTabs } from './EditorPanel.tsx'
 import type { AppliesTo } from './layout.ts'
 import { CELL_SIZES, formatPaper, PRINT_SCALES, parseScale } from './print.ts'
+import { barButtonClass, Divider, MapBar } from './Toolbar.tsx'
 import type { SaveStatus } from './useAutosave.ts'
 
 export function Segmented<T extends string>({
@@ -35,6 +37,7 @@ export function Segmented<T extends string>({
   value,
   text,
   onChange,
+  wide = false,
 }: {
   name: string
   label: string
@@ -42,14 +45,16 @@ export function Segmented<T extends string>({
   value: T
   text: (option: T) => string
   onChange: (option: T) => void
+  /** As wide as its container, the options sharing it equally. */
+  wide?: boolean
 }) {
   return (
-    <fieldset className="m-0 flex overflow-hidden rounded border border-field p-0">
+    <fieldset className={`m-0 flex overflow-hidden rounded-lg border border-field p-0 ${wide ? 'w-full' : ''}`}>
       <legend className="sr-only">{label}</legend>
       {options.map((option, i) => (
         <label
           key={option}
-          className={`flex h-[30px] cursor-pointer items-center px-2.5 text-[13px] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand-600 ${i ? 'border-l border-field' : ''} ${option === value ? 'bg-brand-50 font-semibold text-brand-700' : 'bg-surface hover:bg-subtle'}`}
+          className={`flex h-[30px] cursor-pointer items-center px-2.5 ${wide ? 'grow basis-0 justify-center' : ''} text-[13px] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-brand-600 ${i ? 'border-l border-field' : ''} ${option === value ? 'bg-brand-50 font-semibold text-brand-700' : 'bg-surface hover:bg-subtle'}`}
         >
           <input type="radio" name={name} className="sr-only" checked={option === value} onChange={() => onChange(option)} />
           {text(option)}
@@ -59,175 +64,85 @@ export function Segmented<T extends string>({
   )
 }
 
-export function PrintToolbar({
-  pages,
-  course,
-  settings,
-  onCourse,
-  onPaper,
-  onScale,
+/** Print mode's bar above the map: what is done to the page on the map. */
+export function PrintBar({
   onFit,
-  onCellSize,
-  onDescriptions,
-  numberOutline,
-  onNumberOutline,
   onReset,
   canReset,
   appliesTo,
-  onAppliesTo,
   own,
   onUseShared,
-  onBack,
-  mode,
-  onMode,
+  onWholePage,
+  undo,
 }: {
-  /** The courses, and the all-controls page when there are controls. */
-  pages: Course[]
-  course: Course
-  settings: PrintSettings
-  onCourse: (courseId: string) => void
-  onPaper: (paper: Paper, orientation: Orientation) => void
-  onScale: (scale: number) => void
   /** Centre the page on the course and make the scale smaller if it does not fit. */
   onFit: () => void
-  onCellSize: (size: number) => void
-  onDescriptions: (show: boolean) => void
-  /** A white outline round the control numbers, on every course. */
-  numberOutline: boolean
-  onNumberOutline: (on: boolean) => void
   /** Put the shared page back to the defaults (centred on all courses). */
   onReset: () => void
   /** Whether the event has a shared page to put back (not before one is placed). */
   canReset: boolean
-  /** Whether changes go to all courses (the shared page and size) or to this course only. */
   appliesTo: AppliesTo
-  onAppliesTo: (to: AppliesTo) => void
   /** What the course has of its own instead of the shared page and size. */
   own: { page: boolean; size: boolean }
   /** Print the course with the shared page and size again. */
   onUseShared: () => void
-  onBack: () => void
-  /** Placing the page on the map, or editing its layout. */
-  mode: 'page' | 'layout'
-  onMode: (mode: 'page' | 'layout') => void
+  /** Show the whole page on screen. */
+  onWholePage: () => void
+  undo: ReactNode
 }) {
   const { t } = useTranslation()
-  const scales: readonly number[] = PRINT_SCALES.includes(course.printScale as (typeof PRINT_SCALES)[number])
-    ? PRINT_SCALES
-    : [...PRINT_SCALES, course.printScale].sort((a, b) => a - b)
   return (
-    <div
-      role="toolbar"
-      aria-label={t('print.toolbar')}
-      className="flex min-h-11 flex-wrap items-center gap-2.5 border-t border-line-soft bg-surface px-3 py-1"
-    >
-      <Button onClick={onBack}>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
-          <path d="M15 5l-7 7 7 7" />
-        </svg>
-        {t('print.back')}
-      </Button>
-      <span aria-hidden="true" className="h-5 w-px bg-line" />
+    <MapBar label={t('print.toolbar')} hint={t('print.hint')}>
+      <button type="button" className={barButtonClass()} onClick={onFit} title={t('print.fitHelp')}>
+        {t('print.fit')}
+      </button>
+      {appliesTo === 'all' ? (
+        <button type="button" className={barButtonClass()} onClick={onReset} disabled={!canReset} title={t('print.resetHelp')}>
+          {t('print.reset')}
+        </button>
+      ) : (
+        <button
+          type="button"
+          className={barButtonClass()}
+          onClick={onUseShared}
+          disabled={!own.page && !own.size}
+          title={t('print.useSharedHelp')}
+        >
+          {t('print.useShared')}
+        </button>
+      )}
+      <button type="button" className={barButtonClass()} onClick={onWholePage} title={t('editor.wholePageHelp')}>
+        {t('editor.wholePage')}
+      </button>
+      <Divider />
+      {undo}
+    </MapBar>
+  )
+}
+
+/** "Changes apply to": all courses (the shared page and size) or the shown course only. */
+export function AppliesToSwitch({
+  course,
+  appliesTo,
+  onAppliesTo,
+}: {
+  course: Course
+  appliesTo: AppliesTo
+  onAppliesTo: (to: AppliesTo) => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-xs font-semibold text-muted">{t('layout.appliesTo')}</span>
       <Segmented
-        name="print-mode"
-        label={t('layout.modeLabel')}
-        options={['page', 'layout'] as const}
-        value={mode}
-        text={m => t(`layout.mode.${m}`)}
-        onChange={onMode}
-      />
-      <label htmlFor="print-course" className="text-[13px] text-muted">
-        {t('print.pageOf')}
-      </label>
-      <select id="print-course" className={fieldClass} value={course.id} onChange={e => onCourse(e.target.value)}>
-        {pages.map(c => (
-          <option key={c.id} value={c.id}>
-            {c.name}
-          </option>
-        ))}
-      </select>
-      <Segmented
-        name="print-applies-to"
+        name="applies-to"
         label={t('layout.appliesTo')}
         options={['all', 'course'] as const}
         value={appliesTo}
         text={o => (o === 'all' ? t('layout.allCourses') : t('layout.onlyCourse', { course: course.name }))}
         onChange={onAppliesTo}
+        wide
       />
-      {(own.page || own.size) && (
-        <span className="text-[13px] text-muted" data-testid="print-own">
-          {t(own.page && own.size ? 'print.own.both' : own.page ? 'print.own.page' : 'print.own.size')}
-        </span>
-      )}
-      <span aria-hidden="true" className="h-5 w-px bg-line" />
-      <Segmented
-        name="print-paper"
-        label={t('print.paper')}
-        options={Object.keys(PAPERS) as Paper[]}
-        value={settings.paper}
-        text={p => p}
-        onChange={p => onPaper(p, settings.orientation)}
-      />
-      <Segmented
-        name="print-orientation"
-        label={t('print.orientation')}
-        options={ORIENTATIONS}
-        value={settings.orientation}
-        text={o => t(`print.${o}`)}
-        onChange={o => onPaper(settings.paper, o)}
-      />
-      <label htmlFor="print-scale" className="text-[13px] text-muted">
-        {t('print.scale')}
-      </label>
-      <ScaleField scale={course.printScale} scales={scales} onScale={onScale} />
-      <Button size="sm" onClick={onFit} title={t('print.fitHelp')}>
-        {t('print.fit')}
-      </Button>
-      <label htmlFor="print-cell-size" className="text-[13px] text-muted">
-        {t('print.cellSize')}
-      </label>
-      <select
-        id="print-cell-size"
-        className={fieldClass}
-        value={course.descriptionCellSize ?? DEFAULT_CELL_SIZE}
-        title={t('print.cellSizeHelp')}
-        onChange={e => onCellSize(Number(e.target.value))}
-      >
-        {CELL_SIZES.map(s => (
-          <option key={s} value={s}>
-            {t('print.cellSizeOption', { size: s })}
-          </option>
-        ))}
-      </select>
-      <label className="flex items-center gap-1.5 text-[13px]">
-        <input
-          type="checkbox"
-          className="size-4 accent-brand-600"
-          checked={settings.layout.some(e => e.kind === 'descriptions')}
-          onChange={e => onDescriptions(e.target.checked)}
-        />
-        {t('print.descriptions')}
-      </label>
-      <label className="flex items-center gap-1.5 text-[13px]" title={t('print.numberOutlineHelp')}>
-        <input
-          type="checkbox"
-          className="size-4 accent-brand-600"
-          checked={numberOutline}
-          onChange={e => onNumberOutline(e.target.checked)}
-        />
-        {t('print.numberOutline')}
-      </label>
-      {appliesTo === 'all' ? (
-        <Button size="sm" onClick={onReset} disabled={!canReset} title={t('print.resetHelp')}>
-          {t('print.reset')}
-        </Button>
-      ) : (
-        <Button size="sm" onClick={onUseShared} disabled={!own.page && !own.size} title={t('print.useSharedHelp')}>
-          {t('print.useShared')}
-        </Button>
-      )}
-      <span className="grow" />
-      <span className="text-[13px] text-muted">{mode === 'layout' ? t('layout.hint') : t('print.hint')}</span>
     </div>
   )
 }
@@ -287,15 +202,28 @@ function ScaleField({ scale, scales, onScale }: { scale: number; scales: readonl
 
 const timeFormat = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
 
+type PrintTab = 'page' | 'look' | 'output'
+
 export function PrintPanel({
   eventId,
   doc,
   pages,
   shown,
+  settings,
+  picker,
+  appliesTo,
+  onAppliesTo,
+  own,
   saveStatus,
   settingsOf,
   courseData,
   onShow,
+  onPaper,
+  onScale,
+  onCellSize,
+  onDescriptions,
+  numberOutline,
+  onNumberOutline,
 }: {
   eventId: string
   doc: EventDoc
@@ -303,14 +231,30 @@ export function PrintPanel({
   pages: Course[]
   /** What the IOF XML file needs besides the courses. */
   courseData: Omit<CourseDataOptions, 'createTime' | 'creator'>
-  /** The course whose page is on the map. */
+  /** The course whose page is on the map, and its settings. */
   shown: Course
+  settings: PrintSettings
+  /** The course picker, as in every mode. */
+  picker: ReactNode
+  /** Whether changes go to all courses (the shared page and size) or to this course only. */
+  appliesTo: AppliesTo
+  onAppliesTo: (to: AppliesTo) => void
+  /** What the course has of its own instead of the shared page and size. */
+  own: { page: boolean; size: boolean }
   saveStatus: SaveStatus
   /** The settings a course prints with. */
   settingsOf: (course: Course) => PrintSettings
   onShow: (courseId: string) => void
+  onPaper: (paper: Paper, orientation: Orientation) => void
+  onScale: (scale: number) => void
+  onCellSize: (size: number) => void
+  onDescriptions: (show: boolean) => void
+  /** A white outline round the control numbers, on every course. */
+  numberOutline: boolean
+  onNumberOutline: (on: boolean) => void
 }) {
   const { t } = useTranslation()
+  const [tab, setTab] = useState<PrintTab>('page')
   const [chosen, setChosen] = useState<Set<string>>(() => new Set([shown.id]))
   const [separate, setSeparate] = useState(false)
   const exports = useExports(eventId)
@@ -321,6 +265,9 @@ export function PrintPanel({
     const { xml } = courseDataXml(doc, courseData)
     saveFile(`${safeFileName(courseData.eventName)}.xml`, new Blob([xml], { type: 'application/xml' }))
   }
+  const scales: readonly number[] = PRINT_SCALES.includes(shown.printScale as (typeof PRINT_SCALES)[number])
+    ? PRINT_SCALES
+    : [...PRINT_SCALES, shown.printScale].sort((a, b) => a - b)
 
   // In the event's order; courses deleted meanwhile drop out.
   const courseIds = pages.filter(c => chosen.has(c.id)).map(c => c.id)
@@ -347,13 +294,90 @@ export function PrintPanel({
     }
   }
 
-  return (
-    <aside
-      aria-label={t('print.panel')}
-      className="flex min-h-0 flex-[1_1_320px] flex-col overflow-auto border-l border-line bg-surface md:max-w-[340px]"
-    >
+  const page = (
+    <>
+      <PanelSection title={t('print.paper')}>
+        <Segmented
+          name="print-paper"
+          label={t('print.paper')}
+          options={Object.keys(PAPERS) as Paper[]}
+          value={settings.paper}
+          text={p => p}
+          onChange={p => onPaper(p, settings.orientation)}
+          wide
+        />
+        <Segmented
+          name="print-orientation"
+          label={t('print.orientation')}
+          options={ORIENTATIONS}
+          value={settings.orientation}
+          text={o => t(`print.${o}`)}
+          onChange={o => onPaper(settings.paper, o)}
+          wide
+        />
+      </PanelSection>
+      <PanelSection title={t('print.mapArea')}>
+        <span className="flex items-center gap-2">
+          <label htmlFor="print-scale" className="text-[13px]">
+            {t('print.scale')}
+          </label>
+          <ScaleField scale={shown.printScale} scales={scales} onScale={onScale} />
+        </span>
+        <span className="text-xs text-muted">{t('print.scaleHelp')}</span>
+      </PanelSection>
+    </>
+  )
+
+  const look = (
+    <>
+      <PanelSection title={t('print.descriptions')}>
+        <label className="flex items-center gap-2 text-[13px]">
+          <input
+            type="checkbox"
+            className="size-4 accent-brand-600"
+            checked={settings.layout.some(e => e.kind === 'descriptions')}
+            onChange={e => onDescriptions(e.target.checked)}
+          />
+          {t('print.descriptions')}
+        </label>
+        <span className="flex items-center gap-2">
+          <label htmlFor="print-cell-size" className="text-[13px]">
+            {t('print.cellSize')}
+          </label>
+          <select
+            id="print-cell-size"
+            className={fieldClass}
+            value={shown.descriptionCellSize ?? DEFAULT_CELL_SIZE}
+            onChange={e => onCellSize(Number(e.target.value))}
+          >
+            {CELL_SIZES.map(s => (
+              <option key={s} value={s}>
+                {t('print.cellSizeOption', { size: s })}
+              </option>
+            ))}
+          </select>
+        </span>
+        <span className="text-xs text-muted">{t('print.cellSizeHelp')}</span>
+      </PanelSection>
+      <PanelSection title={t('print.look')}>
+        <label className="flex items-center gap-2 text-[13px]">
+          <input
+            type="checkbox"
+            className="size-4 accent-brand-600"
+            checked={numberOutline}
+            onChange={e => onNumberOutline(e.target.checked)}
+          />
+          {t('print.numberOutline')}
+        </label>
+        <span className="text-xs text-muted">{t('print.numberOutlineHelp')}</span>
+      </PanelSection>
+    </>
+  )
+
+  const output = (
+    <>
       <div className="flex items-baseline gap-2 px-3 pt-3 pb-2">
-        <h2 className="m-0 text-[15px] font-semibold">{t('print.panel')}</h2>
+        <h3 className="m-0 text-xs font-bold tracking-wide text-muted uppercase">{t('print.pages')}</h3>
         <span className="text-xs text-muted">{t('print.selected', { count: courseIds.length, total: pages.length })}</span>
       </div>
       <ul className="m-0 list-none p-0">
@@ -412,28 +436,6 @@ export function PrintPanel({
           </label>
         ))}
       </fieldset>
-      <div className="flex flex-col gap-2 px-3 pb-3">
-        <Button
-          variant="primary"
-          size="lg"
-          disabled={courseIds.length === 0 || !saved || request.isPending}
-          onClick={() => request.mutate({ courseIds, separate: separate && courseIds.length > 1 })}
-        >
-          {t('print.make', { count: courseIds.length })}
-        </Button>
-        {courseIds.length === 0 ? (
-          <span className="text-xs text-muted">{t('print.chooseCourse')}</span>
-        ) : saveStatus === 'unsaved' || saveStatus === 'saving' ? (
-          <span className="text-xs text-muted">{t('print.waitForSave')}</span>
-        ) : !saved ? (
-          <span className="text-xs text-danger">{t('print.saveFirst')}</span>
-        ) : null}
-        {request.isError && (
-          <ErrorMessage>
-            {request.error instanceof ApiError && request.error.code === 'tooManyExports' ? t('print.tooMany') : t('common.error')}
-          </ErrorMessage>
-        )}
-      </div>
       <section aria-labelledby="course-data-heading" className="flex flex-col items-start gap-1.5 border-t border-line px-3 py-3">
         <h3 id="course-data-heading" className="m-0 text-[13px] font-semibold">
           {t('print.courseData')}
@@ -445,7 +447,7 @@ export function PrintPanel({
           {t('print.liveloxHelp')}
         </Link>
       </section>
-      <section aria-label={t('print.recent')} className="mt-auto flex flex-col gap-2 border-t border-line px-3 py-2.5">
+      <section aria-label={t('print.recent')} className="flex flex-col gap-2 border-t border-line px-3 py-2.5">
         <h3 className="m-0 text-xs font-normal text-muted">{t('print.recent')}</h3>
         {exports.isError && <ErrorMessage>{t('common.error')}</ErrorMessage>}
         {exports.data?.length === 0 && <span className="text-[13px] text-muted">{t('print.none')}</span>}
@@ -493,6 +495,56 @@ export function PrintPanel({
         </ul>
         {downloadError && <ErrorMessage>{t('print.downloadFailed')}</ErrorMessage>}
       </section>
-    </aside>
+    </>
+  )
+
+  return (
+    <>
+      <PanelHead>
+        {picker}
+        <AppliesToSwitch course={shown} appliesTo={appliesTo} onAppliesTo={onAppliesTo} />
+        {(own.page || own.size) && (
+          <span className="text-xs text-muted" data-testid="print-own">
+            {t(own.page && own.size ? 'print.own.both' : own.page ? 'print.own.page' : 'print.own.size')}
+          </span>
+        )}
+      </PanelHead>
+      <PanelTabs
+        label={t('print.tabs.label')}
+        tabs={(['page', 'look', 'output'] as const).map(id => ({ id, label: t(`print.tabs.${id}`) }))}
+        value={tab}
+        onChange={setTab}
+      >
+        {tab === 'page' ? page : tab === 'look' ? look : output}
+      </PanelTabs>
+      <PanelFooter>
+        <Button
+          variant="primary"
+          size="lg"
+          disabled={courseIds.length === 0 || !saved || request.isPending}
+          onClick={() => {
+            request.mutate({ courseIds, separate: separate && courseIds.length > 1 })
+            // The PDF being made shows in Output.
+            setTab('output')
+          }}
+        >
+          {t('print.make', { count: courseIds.length })}
+        </Button>
+        {courseIds.length === 0 ? (
+          <span className="text-xs text-muted">{t('print.chooseCourse')}</span>
+        ) : saveStatus === 'unsaved' || saveStatus === 'saving' ? (
+          <span className="text-xs text-muted">{t('print.waitForSave')}</span>
+        ) : !saved ? (
+          <span className="text-xs text-danger">{t('print.saveFirst')}</span>
+        ) : (
+          <span className="text-xs text-muted">{t('print.makeWhat', { courses: names(courseIds) })}</span>
+        )}
+        {request.isError && (
+          <ErrorMessage>
+            {request.error instanceof ApiError && request.error.code === 'tooManyExports' ? t('print.tooMany') : t('common.error')}
+          </ErrorMessage>
+        )}
+      </PanelFooter>
+    </>
   )
 }

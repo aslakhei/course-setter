@@ -49,7 +49,7 @@ import {
   updateWhiteArea,
 } from '@course-setter/core'
 import { useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useMemo, useReducer, useState } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useSession } from '../auth/useSession.ts'
@@ -58,7 +58,8 @@ import { CoursePanel, stopName } from '../editor/CoursePanel.tsx'
 import { onMap } from '../editor/courseLayer.ts'
 import { AccessDialog, ConflictDialog, MoveDialog } from '../editor/Dialogs.tsx'
 import { EditorMap, type Hover } from '../editor/EditorMap.tsx'
-import { LayoutPanel, MAP_LAYER } from '../editor/LayoutPanel.tsx'
+import { CoursePicker, EditorPanel, type Mode, modeOf } from '../editor/EditorPanel.tsx'
+import { LayoutBar, LayoutPanel, type LayoutTab, MAP_LAYER } from '../editor/LayoutPanel.tsx'
 import { LayoutProperties } from '../editor/LayoutProperties.tsx'
 import {
   type AppliesTo,
@@ -73,8 +74,9 @@ import {
   shownElement,
   whiteAreaOf,
 } from '../editor/layout.ts'
+import type { MapView } from '../editor/mapView.ts'
 import { type LayoutEditing, PrintMap } from '../editor/PrintMap.tsx'
-import { PrintPanel, PrintToolbar } from '../editor/PrintView.tsx'
+import { PrintBar, PrintPanel } from '../editor/PrintView.tsx'
 import {
   addBend,
   clickAction,
@@ -89,7 +91,7 @@ import {
   type Tool,
 } from '../editor/state.ts'
 import { TemplateGallery } from '../editor/TemplateGallery.tsx'
-import { Toolbar } from '../editor/Toolbar.tsx'
+import { Toolbar, UndoRedo } from '../editor/Toolbar.tsx'
 import { type SaveStatus, useAutosave } from '../editor/useAutosave.ts'
 import { type Member, useClub, useMembers } from '../lib/api.ts'
 import { aspectOf, fetchAssets, useCopyToEvent, useLibrary } from '../lib/assets.ts'
@@ -174,9 +176,10 @@ function Editor({
   )
   const queryClient = useQueryClient()
 
-  // The print view (?view=print): a course's page on the map, and making PDFs. It shows the course being
-  // edited, or the first one.
+  // The mode (?mode=print, ?mode=layout; none: Courses). Print shows a course's page on the map and makes
+  // PDFs; it shows the course being edited, or all controls, or the first course.
   const [params, setParams] = useSearchParams()
+  const mode = modeOf(params)
   // In the all-controls view, the page of every control (for setting them out).
   const allPage = useMemo(() => allControlsCourse(doc), [doc])
   const hasControls = doc.controls.length > 0
@@ -198,11 +201,16 @@ function Editor({
     () => ({ eventName: event.name, date: event.date, mapScale, extent: grid.extent }),
     [event.name, event.date, mapScale, grid],
   )
-  const printing = params.get('view') === 'print' && printCourse !== null && printSettings !== null
+  const printing = mode !== 'courses' && printCourse !== null && printSettings !== null
   const setPrint = (c: Course, settings: PrintSettings | null) => edit(setPrintSettings(doc, c.id, settings))
   const mapCentre: Point = [(grid.extent.minX + grid.extent.maxX) / 2, (grid.extent.minY + grid.extent.maxY) / 2]
-  // Layout mode (?view=print&mode=layout): the page's elements, edited on the page.
-  const layoutMode = printing && params.get('mode') === 'layout'
+  // Layout mode: the page's elements, edited on the page.
+  const layoutMode = printing && mode === 'layout'
+  const shownMode: Mode = printing ? mode : 'courses'
+  const [layoutTab, setLayoutTab] = useState<LayoutTab>('layers')
+  // Where the map is looked at, kept across modes; and "Whole page" presses in Print and Layout.
+  const mapView = useRef<MapView | null>(null)
+  const [wholePage, setWholePage] = useState(0)
   const [layoutSelected, setLayoutSelected] = useState<string[]>([])
   // Drawing a white area with the pen, and the selected point of a selected white area.
   const [pen, setPen] = useState<Pen | null>(null)
@@ -322,7 +330,11 @@ function Editor({
     const size = pageSize(printSettings.paper, printSettings.orientation)
     return {
       selected: layoutSelected,
-      onSelect: selectLayout,
+      // A selection on the page shows its properties.
+      onSelect: (id, additive) => {
+        selectLayout(id, additive)
+        if (id) setLayoutTab('properties')
+      },
       place: (id, box) => {
         const spec = shownElement(doc, printSettings, id)
         return spec ? placeElement(doc, printCourse, printSettings, appliesTo, specForBox(spec, box, size)) : doc
@@ -342,10 +354,14 @@ function Editor({
       },
     }
   }, [layoutMode, printCourse, printSettings, layoutSelected, selectLayout, doc, appliesTo, shownPage, pen, finishPen, layoutNode])
-  const openPrint = () => {
-    dispatch({ type: 'tool', tool: 'select' })
-    if (!course && printCourse && printCourse.id !== ALL_CONTROLS) dispatch({ type: 'course', courseId: printCourse.id })
-    setParams({ view: 'print' })
+  // Switching mode keeps the course, the selection and the map view. Print and Layout stop any tool, and
+  // show the first course when there are no controls for an all-controls page.
+  const setMode = (next: Mode) => {
+    if (next !== 'courses') {
+      dispatch({ type: 'tool', tool: 'select' })
+      if (!course && printCourse && printCourse.id !== ALL_CONTROLS) dispatch({ type: 'course', courseId: printCourse.id })
+    }
+    setParams(next === 'courses' ? {} : { mode: next })
   }
 
   // A newer ready version of the map, and whether the courses can be moved to it.
@@ -580,6 +596,30 @@ function Editor({
   const hint =
     notice ?? (snapped && course ? t('editor.hint.reuse', { name: stopName(snapped, t), course: course.name }) : toolHint(state.tool))
 
+  const undo = (
+    <UndoRedo
+      canUndo={state.history.past.length > 0}
+      canRedo={state.history.future.length > 0}
+      onUndo={() => dispatch({ type: 'undo' })}
+      onRedo={() => dispatch({ type: 'redo' })}
+    />
+  )
+  // The course picker, the same in every mode; Print and Layout offer all controls only when there are some.
+  const picker = (
+    <CoursePicker
+      doc={doc}
+      value={printing ? printCourse.id : state.courseId}
+      allControls={!printing || hasControls}
+      onCourse={courseId => dispatch({ type: 'course', courseId })}
+      onNewCourse={name => {
+        const id = crypto.randomUUID()
+        edit(addCourse(doc, { id, name, printScale: mapScale }))
+        dispatch({ type: 'course', courseId: id })
+      }}
+    />
+  )
+  const own = printCourse ? { page: !followsPage(doc, printCourse), size: !followsSize(doc, printCourse) } : { page: false, size: false }
+
   return (
     <div className="flex h-[calc(100vh-3rem)] flex-col">
       <header className="flex flex-col bg-surface">
@@ -604,31 +644,35 @@ function Editor({
             ))}
           <span className="grow" />
           <SaveState status={autosave.status} savedAt={autosave.savedAt} />
-          {!printing && (
-            <Button onClick={openPrint} disabled={printCourse === null}>
-              {t('print.open')}
-            </Button>
-          )}
           <Button onClick={() => setAccessOpen(true)}>{t('editor.invite')}</Button>
         </div>
-        {printing ? (
-          <PrintToolbar
-            pages={printPages}
+        {layoutMode ? (
+          <LayoutBar
+            doc={doc}
             course={printCourse}
             settings={printSettings}
-            onCourse={courseId => dispatch({ type: 'course', courseId })}
-            onPaper={(paper, orientation) => changeCoursePrint({ paper, orientation })}
-            onScale={printScale => changeCoursePrint({ printScale })}
+            clubId={event.clubId}
+            eventId={event.id}
+            onEdit={next => edit(next)}
+            onAdded={id => {
+              selectLayout(id)
+              setLayoutTab('properties')
+            }}
+            penActive={pen !== null}
+            onStartPen={() => {
+              setPen({ on: 'map', nodes: [] })
+              setLayoutSelected([])
+              setLayoutTab('properties')
+            }}
+            undo={undo}
+          />
+        ) : printing ? (
+          <PrintBar
             onFit={() => edit(fitCourse(doc, printCourse.id, event.name, appliesTo, mapCentre))}
-            onCellSize={descriptionCellSize => changeCoursePrint({ descriptionCellSize })}
-            onDescriptions={show => setPrint(printCourse, showDescriptions(doc, printCourse, event.name, printSettings, show))}
-            numberOutline={doc.numberOutline === true}
-            onNumberOutline={on => edit(setNumberOutline(doc, on))}
             onReset={() => changeCoursePrint(defaultPage(doc, mapCentre))}
             canReset={doc.print !== undefined}
             appliesTo={appliesTo}
-            onAppliesTo={setAppliesTo}
-            own={{ page: !followsPage(doc, printCourse), size: !followsSize(doc, printCourse) }}
+            own={own}
             onUseShared={() => {
               const { paper, orientation, center, margin, printScale, descriptionCellSize } = sharedPrintOf(doc, mapCentre)
               const cells = { descriptionCellSize: descriptionCellSize ?? DEFAULT_CELL_SIZE }
@@ -643,9 +687,8 @@ function Editor({
                 ),
               )
             }}
-            onBack={() => setParams({})}
-            mode={layoutMode ? 'layout' : 'page'}
-            onMode={m => setParams(m === 'layout' ? { view: 'print', mode: 'layout' } : { view: 'print' })}
+            onWholePage={() => setWholePage(n => n + 1)}
+            undo={undo}
           />
         ) : (
           <Toolbar
@@ -661,28 +704,6 @@ function Editor({
         )}
       </header>
       <div className="flex min-h-0 grow flex-wrap border-t border-line">
-        {layoutMode && (
-          <LayoutPanel
-            doc={doc}
-            course={printCourse}
-            settings={printSettings}
-            appliesTo={appliesTo}
-            selected={layoutSelected}
-            onSelect={selectLayout}
-            clubId={event.clubId}
-            eventId={event.id}
-            onEdit={next => edit(next)}
-            onOpenTemplates={() => setTemplatesOpen(true)}
-            penActive={pen !== null}
-            onStartPen={() => {
-              setPen({ on: 'map', nodes: [] })
-              setLayoutSelected([])
-            }}
-            descriptionsShown={printSettings.layout.some(e => e.kind === 'descriptions')}
-            values={fieldValues(doc, printCourse, event.name, pageContext)}
-            onDescriptions={show => setPrint(printCourse, showDescriptions(doc, printCourse, event.name, printSettings, show))}
-          />
-        )}
         <main className="relative min-h-[360px] min-w-0 flex-[999_1_560px]">
           {printing ? (
             <PrintMap
@@ -699,6 +720,8 @@ function Editor({
                 samePage(settings, printSettings) ? setPrint(printCourse, settings) : changeCoursePrint(pageOf(settings))
               }
               layout={layoutEditing}
+              view={mapView}
+              wholePage={wholePage}
             />
           ) : (
             <EditorMap
@@ -720,52 +743,82 @@ function Editor({
               onRemoveBend={(key, index) => course && edit(removeBend(doc, course, key, index))}
               onMoveNumber={(id, offset) => course && edit(setNumberPosition(doc, course.id, id, offset))}
               onHover={setHover}
+              view={mapView}
             />
           )}
         </main>
-        {layoutMode && shownPage ? (
-          <LayoutProperties
-            doc={doc}
-            course={printCourse}
-            settings={printSettings}
-            size={shownPage.size}
-            placed={shownPage.elements}
-            appliesTo={appliesTo}
-            onAppliesTo={setAppliesTo}
-            pen={pen}
-            onPen={setPen}
-            onPenDone={finishPen}
-            selected={layoutSelected}
-            onSelect={selectLayout}
-            clubId={event.clubId}
-            eventId={event.id}
-            onEdit={next => edit(next)}
-          />
-        ) : printing ? (
-          <PrintPanel
-            eventId={event.id}
-            doc={doc}
-            pages={printPages}
-            shown={printCourse}
-            saveStatus={autosave.status}
-            settingsOf={settingsOf}
-            courseData={courseData}
-            onShow={courseId => dispatch({ type: 'course', courseId })}
-          />
-        ) : (
-          <CoursePanel
-            state={state}
-            eventName={event.name}
-            onCourse={courseId => dispatch({ type: 'course', courseId })}
-            onSelect={controlId => dispatch({ type: 'select', controlId })}
-            onEdit={edit}
-            onNewCourse={name => {
-              const id = crypto.randomUUID()
-              edit(addCourse(doc, { id, name, printScale: mapScale }))
-              dispatch({ type: 'course', courseId: id })
-            }}
-          />
-        )}
+        <EditorPanel mode={shownMode} onMode={setMode} canPrint={printCourse !== null}>
+          {layoutMode && shownPage ? (
+            <LayoutPanel
+              doc={doc}
+              course={printCourse}
+              settings={printSettings}
+              appliesTo={appliesTo}
+              onAppliesTo={setAppliesTo}
+              selected={layoutSelected}
+              onSelect={selectLayout}
+              onEdit={next => edit(next)}
+              descriptionsShown={printSettings.layout.some(e => e.kind === 'descriptions')}
+              values={fieldValues(doc, printCourse, event.name, pageContext)}
+              onDescriptions={show => setPrint(printCourse, showDescriptions(doc, printCourse, event.name, printSettings, show))}
+              picker={picker}
+              tab={layoutTab}
+              onTab={setLayoutTab}
+              onOpenTemplates={() => setTemplatesOpen(true)}
+              properties={
+                <LayoutProperties
+                  doc={doc}
+                  course={printCourse}
+                  settings={printSettings}
+                  size={shownPage.size}
+                  placed={shownPage.elements}
+                  appliesTo={appliesTo}
+                  pen={pen}
+                  onPen={setPen}
+                  onPenDone={finishPen}
+                  selected={layoutSelected}
+                  onSelect={selectLayout}
+                  clubId={event.clubId}
+                  eventId={event.id}
+                  onEdit={next => edit(next)}
+                />
+              }
+            />
+          ) : printing ? (
+            <PrintPanel
+              eventId={event.id}
+              doc={doc}
+              pages={printPages}
+              shown={printCourse}
+              settings={printSettings}
+              picker={picker}
+              appliesTo={appliesTo}
+              onAppliesTo={setAppliesTo}
+              own={own}
+              saveStatus={autosave.status}
+              settingsOf={settingsOf}
+              courseData={courseData}
+              onShow={courseId => dispatch({ type: 'course', courseId })}
+              onPaper={(paper, orientation) => changeCoursePrint({ paper, orientation })}
+              onScale={printScale => changeCoursePrint({ printScale })}
+              onCellSize={descriptionCellSize => changeCoursePrint({ descriptionCellSize })}
+              onDescriptions={show => setPrint(printCourse, showDescriptions(doc, printCourse, event.name, printSettings, show))}
+              numberOutline={doc.numberOutline === true}
+              onNumberOutline={on => edit(setNumberOutline(doc, on))}
+            />
+          ) : (
+            <CoursePanel
+              state={state}
+              eventName={event.name}
+              picker={picker}
+              onCourse={courseId => dispatch({ type: 'course', courseId })}
+              onSelect={controlId => dispatch({ type: 'select', controlId })}
+              onEdit={edit}
+              printName={printCourse ? (printCourse.id === ALL_CONTROLS ? t('editor.allControlsPage') : printCourse.name) : null}
+              onPrint={() => setMode('print')}
+            />
+          )}
+        </EditorPanel>
       </div>
       {autosave.conflict && (
         <ConflictDialog

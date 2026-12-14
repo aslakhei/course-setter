@@ -68,6 +68,15 @@ test('the main pages meet WCAG AA in the light and the dark theme, and the map a
   const editorMap = page.getByTestId('editor-map')
   await expect(editorMap).toBeVisible()
   const eventUrl = page.url()
+  // A course with a start, so Print and Layout have a page to show.
+  await page.getByRole('button', { name: 'New course' }).click()
+  await page.getByPlaceholder('Course name').fill('D16')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  const start = await editorMap.boundingBox()
+  if (!start) throw new Error('editor map has no size')
+  await page.getByRole('toolbar', { name: 'Tools' }).getByRole('button', { name: 'Start', exact: true }).click()
+  await page.mouse.click(start.x + start.width * 0.5, start.y + start.height * 0.5)
+  await expect(page.getByTestId('save-status')).toHaveText(/^Saved/, { timeout: 15_000 })
 
   await page.goto(`/clubs/${clubId}/maps`)
   await page.getByRole('link', { name: 'Test forest' }).first().click()
@@ -80,6 +89,10 @@ test('the main pages meet WCAG AA in the light and the dark theme, and the map a
     `/clubs/${clubId}/maps`,
     mapUrl,
     `/clubs/${clubId}/events`,
+    // The editor in each mode.
+    eventUrl,
+    `${eventUrl}?mode=print`,
+    `${eventUrl}?mode=layout`,
     `/clubs/${clubId}/members`,
     `/clubs/${clubId}/settings`,
     '/account',

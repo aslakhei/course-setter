@@ -59,7 +59,7 @@ import OlOverlay from 'ol/Overlay.js'
 import VectorSource from 'ol/source/Vector.js'
 import { Fill, RegularShape, Stroke, Style } from 'ol/style.js'
 import View from 'ol/View.js'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { type RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { extentOf, projectionFor, tileSource } from '../components/MapViewer.tsx'
 import { useAssetImages } from '../lib/assets.ts'
@@ -68,6 +68,7 @@ import { formatScale } from '../lib/format.ts'
 import { BLACK, COURSE_PURPLE, MAP_BLUE, MAP_DIM, MAP_PINK, WHITE } from '../lib/printColours.ts'
 import { primitiveLayer } from './courseLayer.ts'
 import { areaCoordinates, type Pen, whiteAreasOf } from './layout.ts'
+import { followView, type MapView } from './mapView.ts'
 import { dragged, formatPaper, type Grab, grabAt, groundPoints, groundRing } from './print.ts'
 
 /** What the Layout mode needs from the print view. */
@@ -107,7 +108,14 @@ type Props = {
   onChange: (settings: PrintSettings) => void
   /** Layout mode (null: the page is placed on the map). */
   layout?: LayoutEditing | null
+  /** The view kept across modes. */
+  view: RefObject<MapView | null>
+  /** Counts "Whole page" presses: each one shows the whole page again. */
+  wholePage: number
 }
+
+/** What the view is fitted to: another course's page, the paper changing size, or "Whole page". */
+const fitKey = (p: Props) => [p.course.id, p.versionId, p.settings.paper, p.settings.orientation, p.wholePage].join('|')
 
 type Drag = { grab: Grab; from: Point; point: Point }
 /** Dragging an element (moving it, or resizing it by a handle): its box as it would be dropped. */
@@ -250,6 +258,8 @@ export function PrintMap(props: Props) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: the same ids, not a new array, keep the images
   const stableIds = useMemo(() => assetIds, [assetIdsKey])
   const { images, loaded } = useAssetImages(stableIds)
+  /** The map and what its view was last fitted to. */
+  const fitted = useRef<{ map: OlMap; key: string } | null>(null)
   const latest = useRef({ props, page, shown })
   latest.current = { props, page, shown }
   const elementDragRef = useRef<ElementDrag | null>(null)
@@ -288,6 +298,8 @@ export function PrintMap(props: Props) {
       ]),
     })
     map.current = olMap
+    // A view kept from another mode stays; otherwise the page is shown whole (below).
+    if (followView(olMap, latest.current.props.view, target.current)) fitted.current = { map: olMap, key: fitKey(latest.current.props) }
 
     const grabbed = (point: Point) => {
       const { props: p, page: pg } = latest.current
@@ -542,8 +554,6 @@ export function PrintMap(props: Props) {
     }
   }, [layers, versionId, grid, tilesUrl])
 
-  // Show the whole page when the view opens, when another course's page is shown, when the paper
-  // changes size, and when Layout mode starts or ends.
   const layoutOn = layout !== null
   // In Layout mode two quick clicks are two clicks (two corners of a white area, or selecting), never a
   // zoom: OpenLayers takes any two clicks within 250 ms for a double click, wherever they are.
@@ -552,16 +562,19 @@ export function PrintMap(props: Props) {
       if (i instanceof DoubleClickZoom) i.setActive(!layoutOn)
     })
   }, [layoutOn])
-  // biome-ignore lint/correctness/useExhaustiveDependencies: not on every move of the page
+  // Show the whole page when the map opens (unless another mode left a view), when another course's page
+  // is shown, when the paper changes size, and on "Whole page"; not when switching between Print and Layout.
+  const key = fitKey(props)
   useEffect(() => {
     const { props: p, shown: s } = latest.current
-    const e = pageGroundArea(p.course, s)
     const m = map.current
-    if (!m) return
+    if (!m || (fitted.current?.map === m && fitted.current.key === key)) return
+    fitted.current = { map: m, key }
+    const e = pageGroundArea(p.course, s)
     // The map may not have measured its element yet.
     m.updateSize()
     m.getView().fit([e.minX, e.minY, e.maxX, e.maxY], { size: m.getSize(), padding: [56, 40, 40, 40] })
-  }, [course.id, versionId, settings.paper, settings.orientation, layoutOn])
+  }, [key])
 
   // The course, as in the editor.
   useEffect(() => {
