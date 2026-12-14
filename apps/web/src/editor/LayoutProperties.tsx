@@ -1,4 +1,4 @@
-// Layout mode's right panel: the selected element's properties. Changes go to every course (the shared
+// Layout mode's Properties tab: the selected element's properties. Changes go to every course (the shared
 // layout) or, for position, size and visibility, to the shown course only; a course can also get a
 // layout of its own. Text and number fields save when they lose focus or on Enter, so typing makes one
 // step of undo, not one per key.
@@ -8,7 +8,6 @@ import {
   alignBoxes,
   type Bounds,
   type Course,
-  detachLayout,
   duplicateLayoutElement,
   type EventDoc,
   FIELDS,
@@ -19,7 +18,6 @@ import {
   type PlacedElement,
   type Point,
   type PrintSettings,
-  reattachLayout,
   removeLayoutElement,
   SHAPES,
   setMapAreaBands,
@@ -66,7 +64,6 @@ export type LayoutPropertiesProps = {
   /** The elements as placed on the shown page (their boxes). */
   placed: PlacedElement[]
   appliesTo: AppliesTo
-  onAppliesTo: (to: AppliesTo) => void
   /** The selected elements' ids (or the map). */
   selected: string[]
   onSelect: (id: string | null, additive?: boolean) => void
@@ -239,28 +236,7 @@ export function LayoutProperties(props: LayoutPropertiesProps) {
   const shared = !settings.ownLayout
   const courseOnly = shared && appliesTo === 'course'
 
-  const frame = (children: ReactNode) => (
-    <aside
-      aria-label={t('layout.properties')}
-      className="flex min-h-0 w-72 shrink-0 flex-col gap-3 overflow-auto border-l border-line bg-surface px-3 py-3"
-    >
-      {children}
-    </aside>
-  )
-  const scope = shared ? null : (
-    <div className="flex flex-col items-start gap-1.5 rounded bg-subtle px-2.5 py-2 text-xs">
-      <span>{t('layout.own', { course: course.name })}</span>
-      <Button
-        size="sm"
-        onClick={() =>
-          window.confirm(t('layout.useSharedConfirm', { course: course.name })) && onEdit(reattachLayout(doc, course.id, settings))
-        }
-      >
-        {t('layout.useShared')}
-      </Button>
-    </div>
-  )
-
+  const frame = (children: ReactNode) => <div className="flex flex-col gap-3 px-3 py-3">{children}</div>
   const [picking, setPicking] = useState(false)
   const single = selected.length === 1 ? (selected[0] ?? null) : null
   const singleSpec = single && single !== MAP_LAYER ? shownElement(doc, settings, single) : undefined
@@ -268,28 +244,6 @@ export function LayoutProperties(props: LayoutPropertiesProps) {
   const imageRow = imageRows.data?.[0]
   const thumbPath = imageRow ? shownPath(imageRow) : null
   const thumbUrls = useSignedUrls(thumbPath && imageRow?.status === 'ready' ? [thumbPath] : [])
-  const appliesBlock = shared ? (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-xs font-semibold text-body">{t('layout.appliesTo')}</span>
-      <Segmented
-        name="layout-applies"
-        label={t('layout.appliesTo')}
-        options={['all', 'course'] as const}
-        value={appliesTo}
-        text={o => (o === 'all' ? t('layout.allCourses') : t('layout.onlyCourse', { course: course.name }))}
-        onChange={props.onAppliesTo}
-      />
-      <span className="text-xs text-muted">{courseOnly ? t('layout.appliesHelpCourse') : t('layout.appliesHelpAll')}</span>
-      {courseOnly && (
-        <Button size="sm" className="self-start" onClick={() => onEdit(detachLayout(doc, course.id, settings))}>
-          {t('layout.detach', { course: course.name })}
-        </Button>
-      )}
-    </div>
-  ) : (
-    scope
-  )
-
   // Drawing a white area with the pen.
   const pen = props.pen
   if (pen) {
@@ -350,7 +304,6 @@ export function LayoutProperties(props: LayoutPropertiesProps) {
             {t('layout.delete')}
           </Button>
         </div>
-        {appliesBlock}
         <fieldset disabled={courseOnly} className="m-0 flex flex-col gap-1.5 border-0 p-0 disabled:opacity-60">
           <span className="text-xs font-semibold text-body">{t('layout.on.label')}</span>
           <Segmented
@@ -389,7 +342,6 @@ export function LayoutProperties(props: LayoutPropertiesProps) {
     return frame(
       <>
         <h2 className="m-0 text-[15px] font-semibold">{t('layout.map')}</h2>
-        {scope}
         <span className="text-xs text-muted">{t('layout.mapHelp')}</span>
         <Field label={t('layout.mapRadius')} htmlFor="layout-map-radius">
           <span className="flex items-center gap-1.5 text-[13px]">
@@ -505,7 +457,6 @@ export function LayoutProperties(props: LayoutPropertiesProps) {
             {t('layout.deleteAll')}
           </Button>
         </div>
-        {appliesBlock}
         <div className="flex flex-col gap-1.5">
           <span className="text-xs font-semibold text-body">{t('layout.alignTitle')}</span>
           <div className="grid grid-cols-3 gap-1.5">
@@ -568,8 +519,6 @@ export function LayoutProperties(props: LayoutPropertiesProps) {
           {t('layout.delete')}
         </Button>
       </div>
-
-      {appliesBlock}
 
       <fieldset disabled={courseOnly} className="m-0 flex flex-col gap-3 border-0 p-0 disabled:opacity-60">
         {spec.kind === 'text' && (

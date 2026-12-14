@@ -21,10 +21,11 @@ import {
   updateCourse,
 } from '@course-setter/core'
 import type { TFunction } from 'i18next'
-import { type FormEvent, useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button, fieldClass } from '../components/ui.tsx'
 import { DescriptionsTab } from './DescriptionsTab.tsx'
+import { PanelBody, PanelFooter, PanelHead, PanelTabs } from './EditorPanel.tsx'
 import { ALL_CONTROLS, type EditorState } from './state.ts'
 
 type Tab = 'controls' | 'descriptions' | 'settings'
@@ -35,110 +36,74 @@ type Props = {
   state: EditorState
   /** The event's name, the title of the description sheets. */
   eventName: string
+  /** The course picker, as in every mode. */
+  picker: ReactNode
   onCourse: (courseId: string) => void
   onSelect: (controlId: string | null) => void
   onEdit: (doc: EventDoc, select?: string | null) => void
-  onNewCourse: (name: string) => void
+  /** The name of the page Print shows (the course, or all controls), or null when there is nothing to print. */
+  printName: string | null
+  onPrint: () => void
 }
 
-export function CoursePanel({ state, eventName, onCourse, onSelect, onEdit, onNewCourse }: Props) {
+/** Courses mode's panel: the course's length, its controls, descriptions and settings, and Print. */
+export function CoursePanel({ state, eventName, picker, onCourse, onSelect, onEdit, printName, onPrint }: Props) {
   const { t } = useTranslation()
   const doc = state.history.present
   const course = state.courseId === ALL_CONTROLS ? null : (doc.courses.find(c => c.id === state.courseId) ?? null)
   const [tab, setTab] = useState<Tab>('controls')
-  const [adding, setAdding] = useState(false)
-  const [newName, setNewName] = useState('')
-
-  const addCourse = (e: FormEvent) => {
-    e.preventDefault()
-    if (!newName.trim()) return
-    onNewCourse(newName)
-    setNewName('')
-    setAdding(false)
-  }
-
-  const tabClass = (name: Tab) =>
-    `px-2 py-2 text-[13px] ${tab === name ? 'font-semibold text-ink shadow-[inset_0_-2px_0_var(--color-brand-600)]' : 'text-body hover:text-ink'}`
+  const selection = (
+    <>
+      <SelectedControl key={state.selected ?? 'none'} doc={doc} course={course} selected={state.selected} onEdit={onEdit} />
+      <SelectedSpecial doc={doc} selected={state.selected} onEdit={onEdit} />
+    </>
+  )
 
   return (
-    <aside
-      aria-label={t('editor.course')}
-      className="flex min-h-0 flex-[1_1_320px] flex-col overflow-auto border-l border-line bg-surface md:max-w-[340px]"
-    >
-      <div className="flex flex-col gap-2 border-b border-line px-3 py-2.5">
-        <label htmlFor="editor-course" className="text-xs text-muted">
-          {t('editor.course')}
-        </label>
-        <span className="flex gap-1.5">
-          <select id="editor-course" className={`${fieldClass} grow`} value={state.courseId} onChange={e => onCourse(e.target.value)}>
-            <option value={ALL_CONTROLS}>{t('editor.allControls', { count: doc.controls.length })}</option>
-            {doc.courses.map(c => (
-              <option key={c.id} value={c.id}>
-                {t('editor.courseOption', { name: c.name, length: t('editor.km', { km: formatKm(courseLength(doc, c)) }) })}
-              </option>
-            ))}
-          </select>
-          <Button aria-label={t('editor.newCourse')} aria-expanded={adding} onClick={() => setAdding(a => !a)}>
-            +
-          </Button>
-        </span>
-        {adding && (
-          <form onSubmit={addCourse} className="flex gap-1.5">
-            <label htmlFor="new-course" className="sr-only">
-              {t('editor.newCourseName')}
-            </label>
-            <input
-              id="new-course"
-              className={`${fieldClass} grow`}
-              placeholder={t('editor.newCourseName')}
-              maxLength={60}
-              value={newName}
-              onChange={e => setNewName(e.target.value)}
-            />
-            <Button type="submit" variant="primary" disabled={!newName.trim()}>
-              {t('editor.addCourse')}
-            </Button>
-          </form>
-        )}
+    <>
+      <PanelHead>
+        {picker}
         {course && (
-          <span className="grid grid-cols-2 gap-1.5">
-            <span className="flex flex-col rounded bg-subtle px-2 py-1.5">
-              <span className="text-xs text-muted">{t('editor.length')}</span>
-              <span data-testid="course-length" className="text-base font-bold">
-                {t('editor.km', { km: formatKm(courseLength(doc, course)) })}
-              </span>
+          <span className="flex items-baseline gap-2.5">
+            <span data-testid="course-length" className="text-2xl font-extrabold text-ink">
+              {t('editor.km', { km: formatKm(courseLength(doc, course)) })}
             </span>
-            <span className="flex flex-col rounded bg-subtle px-2 py-1.5">
-              <span className="text-xs text-muted">{t('editor.controls')}</span>
-              <span className="text-base font-bold">{courseStops(doc, course).filter(s => s.kind === 'control').length}</span>
+            <span className="text-[13px] font-semibold text-muted">
+              {t('editor.controlCount', { count: courseStops(doc, course).filter(s => s.kind === 'control').length })}
             </span>
           </span>
         )}
-      </div>
+      </PanelHead>
 
-      {course && (
-        <nav aria-label={t('editor.tabs.label')} className="flex gap-0.5 border-b border-line px-2">
-          {(['controls', 'descriptions', 'settings'] as const).map(name => (
-            <button key={name} type="button" aria-pressed={tab === name} className={tabClass(name)} onClick={() => setTab(name)}>
-              {t(`editor.tabs.${name}`)}
-            </button>
-          ))}
-        </nav>
-      )}
-
-      {!course ? (
-        <PoolList doc={doc} selected={state.selected} onSelect={onSelect} />
-      ) : tab === 'controls' ? (
-        <StopList doc={doc} course={course} selected={state.selected} onSelect={onSelect} onEdit={onEdit} />
-      ) : tab === 'descriptions' ? (
-        <DescriptionsTab doc={doc} course={course} title={eventName} selected={state.selected} onSelect={onSelect} onEdit={onEdit} />
+      {course ? (
+        <PanelTabs
+          label={t('editor.tabs.label')}
+          tabs={(['controls', 'descriptions', 'settings'] as const).map(id => ({ id, label: t(`editor.tabs.${id}`) }))}
+          value={tab}
+          onChange={setTab}
+        >
+          {tab === 'controls' ? (
+            <StopList doc={doc} course={course} selected={state.selected} onSelect={onSelect} onEdit={onEdit} />
+          ) : tab === 'descriptions' ? (
+            <DescriptionsTab doc={doc} course={course} title={eventName} selected={state.selected} onSelect={onSelect} onEdit={onEdit} />
+          ) : (
+            <CourseSettings doc={doc} course={course} onEdit={onEdit} onDeleted={() => onCourse(ALL_CONTROLS)} />
+          )}
+          {selection}
+        </PanelTabs>
       ) : (
-        <CourseSettings doc={doc} course={course} onEdit={onEdit} onDeleted={() => onCourse(ALL_CONTROLS)} />
+        <PanelBody>
+          <PoolList doc={doc} selected={state.selected} onSelect={onSelect} />
+          {selection}
+        </PanelBody>
       )}
 
-      <SelectedControl key={state.selected ?? 'none'} doc={doc} course={course} selected={state.selected} onEdit={onEdit} />
-      <SelectedSpecial doc={doc} selected={state.selected} onEdit={onEdit} />
-    </aside>
+      <PanelFooter>
+        <Button variant="primary" size="lg" disabled={printName === null} onClick={onPrint}>
+          {printName === null ? t('editor.printNothing') : t('editor.printPage', { name: printName })}
+        </Button>
+      </PanelFooter>
+    </>
   )
 }
 

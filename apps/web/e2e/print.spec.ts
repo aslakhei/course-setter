@@ -28,6 +28,13 @@ async function newCourse(page: Page, name: string) {
   await expect(page.getByRole('combobox', { name: 'Course', exact: true })).toHaveValue(/.+/)
 }
 
+/** Chooses a course (or All controls) in the course picker, by the start of its name. */
+async function pick(page: Page, name: string) {
+  const picker = page.getByRole('combobox', { name: 'Course', exact: true })
+  const option = picker.locator('option').filter({ hasText: new RegExp(`^${name}( ·| \\()`) })
+  await picker.selectOption((await option.getAttribute('value')) ?? '')
+}
+
 async function waitSaved(page: Page) {
   await expect(page.getByTestId('save-status')).toHaveText(/^Saved/, { timeout: 15_000 })
 }
@@ -97,18 +104,18 @@ test('the print view: place the page and the description sheet, keep them, and d
   const courses = page.getByRole('combobox', { name: 'Course', exact: true })
   await courses.selectOption((await courses.locator('option', { hasText: 'H21' }).getAttribute('value')) ?? '')
   await page.getByRole('button', { name: 'Print', exact: true }).click()
-  await expect(page).toHaveURL(/view=print/)
+  await expect(page).toHaveURL(/mode=print/)
   const toolbar = page.getByRole('toolbar', { name: 'Page' })
-  await expect(toolbar.getByRole('combobox', { name: 'Page of' })).toHaveValue(/.+/)
-  await expect(toolbar.getByRole('combobox', { name: 'Page of' }).locator('option:checked')).toHaveText('H21')
+  const panel = page.getByRole('complementary', { name: 'Print' })
+  await expect(courses.locator('option:checked')).toHaveText(/^H21 · /)
   await expect(page.getByTestId('print-map')).toBeVisible()
   // Nothing is saved until the page is changed.
   await expect(toolbar.getByRole('button', { name: 'Reset page' })).toBeDisabled()
 
   // A3 for all courses: they share one page (both courses together are wide: landscape).
-  await expect(toolbar.getByRole('radio', { name: 'All courses' })).toBeChecked()
-  await toolbar.getByText('A3', { exact: true }).click()
-  await expect(toolbar.getByRole('radio', { name: 'A3' })).toBeChecked()
+  await expect(panel.getByRole('radio', { name: 'All courses' })).toBeChecked()
+  await panel.getByText('A3', { exact: true }).click()
+  await expect(panel.getByRole('radio', { name: 'A3' })).toBeChecked()
   await waitChangeSaved(page)
   expect(await savedPrint(clubId, 'H21')).toMatchObject({ paper: 'A3', orientation: 'landscape' })
   expect(await savedPrint(clubId, 'D16')).toMatchObject({ paper: 'A3', orientation: 'landscape' })
@@ -116,10 +123,9 @@ test('the print view: place the page and the description sheet, keep them, and d
   await expect(toolbar.getByRole('button', { name: 'Reset page' })).toBeEnabled()
 
   // D16 on A4 on its own: H21 keeps A3, and D16 says it has its own page until it uses the shared one again.
-  const pageOf = toolbar.getByRole('combobox', { name: 'Page of' })
-  await pageOf.selectOption({ label: 'D16' })
-  await toolbar.getByText('Only D16', { exact: true }).click()
-  await toolbar.getByText('A4', { exact: true }).click()
+  await pick(page, 'D16')
+  await panel.getByText('Only D16', { exact: true }).click()
+  await panel.getByText('A4', { exact: true }).click()
   await waitChangeSaved(page)
   expect(await savedPrint(clubId, 'D16')).toMatchObject({ paper: 'A4' })
   expect(await savedPrint(clubId, 'H21')).toMatchObject({ paper: 'A3' })
@@ -128,10 +134,11 @@ test('the print view: place the page and the description sheet, keep them, and d
   await waitChangeSaved(page)
   expect(await savedPrint(clubId, 'D16')).toMatchObject({ paper: 'A3' })
   await expect(page.getByTestId('print-own')).toHaveCount(0)
-  await toolbar.getByText('All courses', { exact: true }).click()
-  await pageOf.selectOption({ label: 'H21' })
+  await panel.getByText('All courses', { exact: true }).click()
+  await pick(page, 'H21')
 
-  // Drag the page: it shows what is under it after the move.
+  // Drag the page (shown whole): it shows what is under it after the move.
+  await toolbar.getByRole('button', { name: 'Whole page' }).click()
   const before = (await savedPrint(clubId, 'H21')) as PrintSettings
   const width = WIDTHS[widthOf(before)] ?? 0
   let at = await pageOnScreen(page, width)
@@ -172,7 +179,7 @@ test('the print view: place the page and the description sheet, keep them, and d
   expect((await savedPrint(clubId, 'H21'))?.layout).toEqual(moved.layout)
 
   // One PDF with both courses and the page of every control.
-  const panel = page.getByRole('complementary', { name: 'Print' })
+  await panel.getByRole('tab', { name: 'Output' }).click()
   await panel.getByRole('checkbox', { name: /^D16/ }).check()
   await panel.getByRole('checkbox', { name: /^All controls/ }).check()
   await expect(panel.getByText('3 of 3 selected')).toBeVisible()
@@ -201,44 +208,48 @@ test('the print view: place the page and the description sheet, keep them, and d
   await help.close()
 
   // The page of every control: chosen like a course, its sheet can be left off, and it is kept in the event.
-  await pageOf.selectOption({ label: 'All controls' })
+  await pick(page, 'All controls')
   await expect(page.getByTestId('print-page-label')).toHaveText(/^All controls · /)
-  await toolbar.getByRole('checkbox', { name: 'Description sheet' }).uncheck()
+  await panel.getByRole('tab', { name: 'Symbols and look' }).click()
+  await panel.getByRole('checkbox', { name: 'Description sheet' }).uncheck()
   await waitChangeSaved(page)
   const { data: withAll } = await admin.from('events').select('doc').eq('club_id', clubId).single()
   expect((withAll?.doc as EventDoc | undefined)?.allControls?.print?.layout).toEqual([])
-  await pageOf.selectOption({ label: 'H21' })
+  await pick(page, 'H21')
 
-  // Back to editing.
-  await page.getByRole('button', { name: 'Back to editing' }).click()
+  // Back to Courses, with the mode switch.
+  await page.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Courses' }).click()
   await expect(page.getByTestId('editor-map')).toBeVisible()
-  await expect(page).not.toHaveURL(/view=print/)
+  await expect(page).not.toHaveURL(/mode=print/)
 
   // Scale and description size are chosen on the page. Leaving the event straight after a change saves
   // it, and opening the event again starts from it, without a conflict.
   await page.getByRole('button', { name: 'Print', exact: true }).click()
-  await toolbar.getByRole('combobox', { name: 'Scale' }).selectOption('10000')
-  await toolbar.getByRole('combobox', { name: 'Descriptions' }).selectOption('7')
+  await panel.getByRole('combobox', { name: 'Scale' }).selectOption('10000')
+  await panel.getByRole('tab', { name: 'Symbols and look' }).click()
+  await panel.getByRole('combobox', { name: 'Description size' }).selectOption('7')
   await page.getByRole('link', { name: 'Events', exact: true }).click()
   await page.getByRole('link', { name: 'Tuesday training' }).first().click()
   await page.getByRole('button', { name: 'Print', exact: true }).click()
   await expect(page.getByTestId('print-page-label')).toHaveText(/^H21 · A3 landscape · 1:10\s000$/)
-  await expect(toolbar.getByRole('combobox', { name: 'Descriptions' })).toHaveValue('7')
+  await panel.getByRole('tab', { name: 'Symbols and look' }).click()
+  await expect(panel.getByRole('combobox', { name: 'Description size' })).toHaveValue('7')
   const { data } = await admin.from('events').select('doc').eq('club_id', clubId).single()
   const saved = data?.doc as EventDoc | undefined
   expect(saved?.courses.find(c => c.name === 'H21')).toMatchObject({ printScale: 10000, descriptionCellSize: 7 })
-  await toolbar.getByRole('combobox', { name: 'Descriptions' }).selectOption('6.5')
+  await panel.getByRole('combobox', { name: 'Description size' }).selectOption('6.5')
   await waitChangeSaved(page)
   await expect(page.getByRole('dialog')).toHaveCount(0)
 
   // Any scale can be typed; it joins the list. A wrong one is not taken.
-  await toolbar.getByRole('combobox', { name: 'Scale' }).selectOption('other')
-  await toolbar.getByRole('textbox', { name: 'Scale' }).fill('1:120')
-  await toolbar.getByRole('textbox', { name: 'Scale' }).press('Enter')
-  await expect(toolbar.getByRole('textbox', { name: 'Scale' })).toHaveAttribute('aria-invalid', 'true')
-  await toolbar.getByRole('textbox', { name: 'Scale' }).fill('12 500')
-  await toolbar.getByRole('textbox', { name: 'Scale' }).press('Enter')
-  await expect(toolbar.getByRole('combobox', { name: 'Scale' })).toHaveValue('12500')
+  await panel.getByRole('tab', { name: 'Page' }).click()
+  await panel.getByRole('combobox', { name: 'Scale' }).selectOption('other')
+  await panel.getByRole('textbox', { name: 'Scale' }).fill('1:120')
+  await panel.getByRole('textbox', { name: 'Scale' }).press('Enter')
+  await expect(panel.getByRole('textbox', { name: 'Scale' })).toHaveAttribute('aria-invalid', 'true')
+  await panel.getByRole('textbox', { name: 'Scale' }).fill('12 500')
+  await panel.getByRole('textbox', { name: 'Scale' }).press('Enter')
+  await expect(panel.getByRole('combobox', { name: 'Scale' })).toHaveValue('12500')
   await expect(page.getByTestId('print-page-label')).toHaveText(/ · 1:12\s500$/)
 
   // Fit course keeps a scale the course fits at, and centres the page on the course.
@@ -247,4 +258,59 @@ test('the print view: place the page and the description sheet, keep them, and d
   await waitChangeSaved(page)
   const { data: fitted } = await admin.from('events').select('doc').eq('club_id', clubId).single()
   expect((fitted?.doc as EventDoc | undefined)?.courses.find(c => c.name === 'H21')?.printScale).toBe(12500)
+})
+
+test('switching mode keeps the course, the selection and the map view', async ({ browser }) => {
+  test.setTimeout(120_000)
+  const ada = await createUser('Ada Admin')
+  users.push(ada)
+  const { clubId } = await clubWithPdfMap(ada, `E2E modes ${randomUUID().slice(0, 8)}`, pdfMap(420, 297), 15000)
+  clubs.push(clubId)
+
+  const page = await pageFor(browser, ada)
+  await page.goto(`/clubs/${clubId}/events`)
+  await page.getByLabel('Name').fill('Tuesday training')
+  await page.getByRole('button', { name: 'Create event' }).click()
+  await expect(page.getByTestId('editor-map')).toBeVisible()
+  await newCourse(page, 'H21')
+  await tool(page, 'Start').click()
+  await clickMap(page, 0.3, 0.5)
+  await tool(page, 'Control').click()
+  await clickMap(page, 0.5, 0.6)
+  await newCourse(page, 'D16')
+  await pick(page, 'H21')
+  const course = await page.getByRole('combobox', { name: 'Course', exact: true }).inputValue()
+
+  // The control selected, and the map zoomed in on it.
+  await tool(page, 'Select').click()
+  await clickMap(page, 0.5, 0.6)
+  await expect(page.getByRole('textbox', { name: 'Code' })).toHaveValue('31')
+  const map = page.getByTestId('editor-map')
+  const box = await map.boundingBox()
+  if (!box) throw new Error('editor map has no size')
+  const fitted = await map.getAttribute('data-view')
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.6)
+  await page.mouse.wheel(0, -400)
+  await expect(map).not.toHaveAttribute('data-view', fitted ?? '')
+  await page.waitForTimeout(500)
+  const view = (await map.getAttribute('data-view')) ?? ''
+  expect(view).not.toBe('')
+
+  // Print and Layout show the same spot and the same course.
+  const modes = page.getByRole('group', { name: 'Mode' })
+  const picker = page.getByRole('combobox', { name: 'Course', exact: true })
+  await modes.getByRole('button', { name: 'Print' }).click()
+  await expect(page.getByTestId('print-map')).toHaveAttribute('data-view', view)
+  await expect(picker).toHaveValue(course)
+  await modes.getByRole('button', { name: 'Layout' }).click()
+  await expect(page).toHaveURL(/mode=layout/)
+  await expect(page.getByRole('complementary', { name: 'Layout' })).toBeVisible()
+  await expect(page.getByTestId('print-map')).toHaveAttribute('data-view', view)
+  await expect(picker).toHaveValue(course)
+
+  // Back in Courses: the same course, the control still selected, the same view.
+  await modes.getByRole('button', { name: 'Courses' }).click()
+  await expect(map).toHaveAttribute('data-view', view)
+  await expect(picker).toHaveValue(course)
+  await expect(page.getByRole('textbox', { name: 'Code' })).toHaveValue('31')
 })

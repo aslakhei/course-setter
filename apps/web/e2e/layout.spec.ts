@@ -60,18 +60,20 @@ test('layout mode: add and edit elements for every course or one, its own layout
 
   const page = await pageFor(browser, ada)
   await page.setViewportSize({ width: 1500, height: 950 })
-  await page.goto(`/clubs/${clubId}/events/${eventId}?view=print`)
-  await page.getByRole('toolbar').getByText('Layout', { exact: true }).click()
+  await page.goto(`/clubs/${clubId}/events/${eventId}?mode=print`)
+  await page.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Layout' }).click()
   const panel = page.getByRole('complementary', { name: 'Layout' })
-  const properties = page.getByRole('complementary', { name: 'Properties' })
+  const properties = panel.getByRole('tabpanel', { name: 'Properties' })
   const layers = panel.getByRole('list', { name: 'Layers' })
-  await expect(panel.getByTestId('layout-scope')).toHaveText('Shared layout: changes apply to every course.')
+  await expect(panel.getByTestId('layout-scope')).toHaveText('Shared layout, used by every course.')
 
   // A text with a field, for every course.
-  await panel.getByRole('region', { name: 'Add' }).getByRole('button', { name: 'Text', exact: true }).click()
+  await page.getByRole('toolbar', { name: 'Add' }).getByRole('button', { name: 'Text', exact: true }).click()
+  await panel.getByRole('tab', { name: 'Properties' }).click()
   await expect(properties.getByRole('heading', { name: 'Text' })).toBeVisible()
   await properties.getByLabel('Text', { exact: true }).fill('Course ')
   await properties.getByRole('button', { name: 'Course', exact: true }).click()
+  await panel.getByRole('tab', { name: 'Layers' }).click()
   await expect(layers.getByRole('button', { name: 'Course Long', exact: true })).toBeVisible()
   await waitSaved(page)
   const text = (await saved(eventId)).printLayout?.elements[0] as Extract<PageElementSpec, { kind: 'text' }>
@@ -84,14 +86,16 @@ test('layout mode: add and edit elements for every course or one, its own layout
   expect((await saved(eventId)).printLayout?.elements[0]?.offset).toEqual([18, 15])
 
   // Pinned to the bottom right, it stays where it is.
+  await panel.getByRole('tab', { name: 'Properties' }).click()
   await properties.getByTitle('Bottom right').click()
   await expect(properties.getByText(/from the right, .* from the bottom/)).toBeVisible()
   await waitSaved(page)
   expect((await saved(eventId)).printLayout?.elements[0]?.anchor).toBe('br')
 
   // Only this course: moving it changes this course alone, and its other settings are locked.
-  await properties.getByText('Only Long', { exact: true }).click()
+  await panel.getByText('Only Long', { exact: true }).click()
   await expect(properties.getByLabel('Text', { exact: true })).toBeDisabled()
+  await panel.getByRole('tab', { name: 'Layers' }).click()
   await layers.getByRole('button', { name: 'Course Long', exact: true }).click()
   await page.keyboard.press('Shift+ArrowUp')
   await waitSaved(page)
@@ -101,22 +105,22 @@ test('layout mode: add and edit elements for every course or one, its own layout
   expect(now.courses.find(c => c.id === 'L')?.print).toBeUndefined()
 
   // A layout of its own for this course, then the shared one again; undo brings its own back.
-  await properties.getByRole('button', { name: 'Use a layout of its own for Long' }).click()
+  await panel.getByRole('button', { name: 'Use a layout of its own for Long' }).click()
   await expect(panel.getByTestId('layout-scope')).toHaveText('Own layout: changes apply to Long only.')
   await waitSaved(page)
   now = await saved(eventId)
   expect(now.courses.find(c => c.id === 'K')?.print?.ownLayout?.elements).toHaveLength(1)
   page.once('dialog', dialog => dialog.accept())
-  await properties.getByRole('button', { name: 'Use the shared layout again' }).click()
-  await expect(panel.getByTestId('layout-scope')).toHaveText('Shared layout: changes apply to every course.')
+  await panel.getByRole('button', { name: 'Use the shared layout again' }).click()
+  await expect(panel.getByTestId('layout-scope')).toHaveText('Shared layout, used by every course.')
   await page.keyboard.press('Control+z')
   await expect(panel.getByTestId('layout-scope')).toHaveText('Own layout: changes apply to Long only.')
   await page.keyboard.press('Control+z')
-  await expect(panel.getByTestId('layout-scope')).toHaveText('Shared layout: changes apply to every course.')
+  await expect(panel.getByTestId('layout-scope')).toHaveText('Shared layout, used by every course.')
 
   // Dragging a shape on the page moves it for every course.
-  await properties.getByText('All courses', { exact: true }).click()
-  await panel.getByRole('region', { name: 'Add' }).getByRole('button', { name: 'Shape', exact: true }).click()
+  await panel.getByText('All courses', { exact: true }).click()
+  await page.getByRole('toolbar', { name: 'Add' }).getByRole('button', { name: 'Shape', exact: true }).click()
   await waitSaved(page)
   const shapeId = (await saved(eventId)).printLayout?.elements[1]?.id
   const paper = (await saved(eventId)).courses.find(c => c.id === 'K')?.print?.orientation === 'portrait' ? 210 : 297
@@ -135,6 +139,7 @@ test('layout mode: add and edit elements for every course or one, its own layout
 
   // Delete removes the selected element for every course.
   await page.keyboard.press('Delete')
+  await panel.getByRole('tab', { name: 'Layers' }).click()
   await expect(layers.getByRole('button', { name: 'Shape', exact: true })).toHaveCount(0)
   await waitSaved(page)
   expect((await saved(eventId)).printLayout?.elements.map(e => e.id)).toEqual([text.id])
@@ -184,14 +189,14 @@ test('layout images: upload to the event, use a personal image (copied into the 
 
   const page = await pageFor(browser, ada)
   await page.setViewportSize({ width: 1500, height: 950 })
-  await page.goto(`/clubs/${clubId}/events/${eventId}?view=print&mode=layout`)
+  await page.goto(`/clubs/${clubId}/events/${eventId}?mode=layout`)
   const panel = page.getByRole('complementary', { name: 'Layout' })
-  const properties = page.getByRole('complementary', { name: 'Properties' })
+  const properties = panel.getByRole('tabpanel', { name: 'Properties' })
   const layers = panel.getByRole('list', { name: 'Layers' })
   const picker = page.getByRole('dialog', { name: 'Choose an image' })
 
   // An image uploaded to the event, then chosen.
-  await panel.getByRole('region', { name: 'Add' }).getByRole('button', { name: 'Image', exact: true }).click()
+  await page.getByRole('toolbar', { name: 'Add' }).getByRole('button', { name: 'Image', exact: true }).click()
   await picker.getByText('This event', { exact: true }).click()
   await picker.getByLabel('Upload an image to this event').setInputFiles({ name: 'Sponsor.png', mimeType: 'image/png', buffer: PIXELS })
   await picker.getByRole('button', { name: 'Upload image' }).click()
@@ -208,7 +213,7 @@ test('layout images: upload to the event, use a personal image (copied into the 
   expect(eventImage).toEqual({ event_id: eventId, name: 'Sponsor' })
 
   // A personal image is copied into the event, so others editing it see it too.
-  await panel.getByRole('region', { name: 'Add' }).getByRole('button', { name: 'Image', exact: true }).click()
+  await page.getByRole('toolbar', { name: 'Add' }).getByRole('button', { name: 'Image', exact: true }).click()
   await picker.getByText('Your images', { exact: true }).click()
   await picker.getByRole('button', { name: 'My logo' }).click()
   await expect(picker).toHaveCount(0)
@@ -221,13 +226,17 @@ test('layout images: upload to the event, use a personal image (copied into the 
   await ready(second.asset)
 
   // Both selected (Shift-click) and lined up on their left edges.
+  await panel.getByRole('tab', { name: 'Layers' }).click()
   await layers.getByRole('button', { name: 'My logo', exact: true }).click()
   await layers.getByRole('button', { name: 'Sponsor', exact: true }).click({ modifiers: ['Shift'] })
+  await panel.getByRole('tab', { name: 'Properties' }).click()
   await expect(properties.getByRole('heading', { name: '2 elements' })).toBeVisible()
   // Move one away first, so aligning has something to do.
+  await panel.getByRole('tab', { name: 'Layers' }).click()
   await layers.getByRole('button', { name: 'My logo', exact: true }).click()
   for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowRight')
   await layers.getByRole('button', { name: 'Sponsor', exact: true }).click({ modifiers: ['Shift'] })
+  await panel.getByRole('tab', { name: 'Properties' }).click()
   await properties.getByRole('button', { name: 'Left edges' }).click()
   await waitSaved(page)
   now = await saved(eventId)
@@ -235,7 +244,9 @@ test('layout images: upload to the event, use a personal image (copied into the 
   expect(x1).toBe(x2)
 
   // Replacing the sponsor (the bottom layer) with the logo keeps its place.
+  await panel.getByRole('tab', { name: 'Layers' }).click()
   await layers.getByRole('button', { name: 'Sponsor', exact: true }).click()
+  await panel.getByRole('tab', { name: 'Properties' }).click()
   await properties.getByRole('button', { name: 'Replace image' }).click()
   await picker.getByText('This event', { exact: true }).click()
   await picker.getByRole('button', { name: 'My logo' }).click()
@@ -268,9 +279,9 @@ test('white areas: drawn with the pen, edited point by point, moved to the page,
 
   const page = await pageFor(browser, ada)
   await page.setViewportSize({ width: 1500, height: 950 })
-  await page.goto(`/clubs/${clubId}/events/${eventId}?view=print&mode=layout`)
+  await page.goto(`/clubs/${clubId}/events/${eventId}?mode=layout`)
   const panel = page.getByRole('complementary', { name: 'Layout' })
-  const properties = page.getByRole('complementary', { name: 'Properties' })
+  const properties = panel.getByRole('tabpanel', { name: 'Properties' })
   await expect(panel).toBeVisible()
   await page.waitForTimeout(1500)
 
@@ -279,7 +290,8 @@ test('white areas: drawn with the pen, edited point by point, moved to the page,
   const screen = (x: number, y: number): [number, number] => [at.left + x * at.pxPerMm, at.top + y * at.pxPerMm]
 
   // Two corners and a curve point, then Enter.
-  await panel.getByRole('region', { name: 'Add' }).getByRole('button', { name: 'White area' }).click()
+  await page.getByRole('toolbar', { name: 'Add' }).getByRole('button', { name: 'White area' }).click()
+  await panel.getByRole('tab', { name: 'Properties' }).click()
   await expect(properties.getByRole('heading', { name: 'Drawing a white area' })).toBeVisible()
   await page.mouse.click(...screen(60, 80))
   await page.mouse.click(...screen(120, 80))
@@ -288,9 +300,12 @@ test('white areas: drawn with the pen, edited point by point, moved to the page,
   await page.mouse.move(...screen(100, 150), { steps: 4 })
   await page.mouse.move(...screen(90, 150), { steps: 4 })
   await page.mouse.up()
+  await panel.getByRole('tab', { name: 'Properties' }).click()
   await expect(properties.getByText('3 points')).toBeVisible()
   await page.keyboard.press('Enter')
+  await panel.getByRole('tab', { name: 'Properties' }).click()
   await expect(properties.getByRole('heading', { name: 'White area' })).toBeVisible()
+  await panel.getByRole('tab', { name: 'Layers' }).click()
   await expect(panel.getByRole('list', { name: 'Layers' }).getByRole('button', { name: 'White area 1', exact: true })).toBeVisible()
   await waitSaved(page)
   let area = (await saved(eventId)).printLayout?.whiteAreas?.[0]
@@ -319,6 +334,7 @@ test('white areas: drawn with the pen, edited point by point, moved to the page,
   expect(Math.abs((p1?.at[1] ?? 0) - (moved?.[1] ?? 0) - 100)).toBeLessThan(15)
 
   // On the page instead: the same place, in page mm.
+  await panel.getByRole('tab', { name: 'Properties' }).click()
   await properties.getByText('The page', { exact: true }).click()
   await waitSaved(page)
   area = (await saved(eventId)).printLayout?.whiteAreas?.[0]
@@ -327,6 +343,7 @@ test('white areas: drawn with the pen, edited point by point, moved to the page,
   expect(area?.nodes[1]?.at[1]).toBeCloseTo(90, 0)
 
   // Delete it (nothing but the area selected), and undo brings it back.
+  await panel.getByRole('tab', { name: 'Layers' }).click()
   await panel.getByRole('list', { name: 'Layers' }).getByRole('button', { name: 'White area 1', exact: true }).click()
   await page.keyboard.press('Delete')
   await expect(panel.getByRole('list', { name: 'Layers' }).getByRole('button', { name: 'White area 1', exact: true })).toHaveCount(0)

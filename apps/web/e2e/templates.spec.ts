@@ -70,7 +70,7 @@ test('club branding fills in a universal template, for every course or one', asy
   await admin.from('event_revisions').insert({ event_id: eventId, revision: 1, doc })
 
   // Header band for every course: the club colour and logo.
-  await page.goto(`/clubs/${clubId}/events/${eventId}?view=print&mode=layout`)
+  await page.goto(`/clubs/${clubId}/events/${eventId}?mode=layout`)
   await page.getByRole('complementary', { name: 'Layout' }).getByRole('button', { name: 'Templates' }).click()
   const gallery = page.getByRole('dialog', { name: 'Templates' })
   await expect(gallery.getByRole('img', { name: 'Header band' })).toBeVisible()
@@ -170,7 +170,7 @@ test('saved templates: a club template for its members, a personal one that foll
   // Ada saves it as a club template and as one of her own.
   const page = await pageFor(browser, ada)
   await page.setViewportSize({ width: 1500, height: 950 })
-  await page.goto(`/clubs/${a.clubId}/events/${eventA}?view=print&mode=layout`)
+  await page.goto(`/clubs/${a.clubId}/events/${eventA}?mode=layout`)
   await page.getByRole('complementary', { name: 'Layout' }).getByRole('button', { name: 'Templates' }).click()
   const gallery = page.getByRole('dialog', { name: 'Templates' })
   await gallery.getByLabel('Save the current layout as a template').fill('Club night')
@@ -199,7 +199,7 @@ test('saved templates: a club template for its members, a personal one that foll
   // Mo sees the club template but cannot save club templates.
   const moPage = await pageFor(browser, mo)
   await moPage.setViewportSize({ width: 1500, height: 950 })
-  await moPage.goto(`/clubs/${a.clubId}/events/${eventA}?view=print&mode=layout`)
+  await moPage.goto(`/clubs/${a.clubId}/events/${eventA}?mode=layout`)
   await moPage.getByRole('complementary', { name: 'Layout' }).getByRole('button', { name: 'Templates' }).click()
   const moGallery = moPage.getByRole('dialog', { name: 'Templates' })
   await moGallery.getByText('Club A · 1').click()
@@ -209,7 +209,7 @@ test('saved templates: a club template for its members, a personal one that foll
 
   // In club B, Ada's own template takes club B's colour; club B has no logo, so none; the other image is copied into the event.
   const eventB = await eventWith(b.clubId, b.mapVersionId, ada.id, undefined)
-  await page.goto(`/clubs/${b.clubId}/events/${eventB}?view=print&mode=layout`)
+  await page.goto(`/clubs/${b.clubId}/events/${eventB}?mode=layout`)
   await page.getByRole('complementary', { name: 'Layout' }).getByRole('button', { name: 'Templates' }).click()
   await gallery.getByText('Mine · 1').click()
   await gallery.getByRole('button', { name: /^My style/ }).click()
@@ -265,7 +265,7 @@ test('three club colours, a wide logo in its own shape, and the logo in the club
   ).toBeVisible()
 
   const eventId = await eventWith(clubId, mapVersionId, ada.id, undefined)
-  await page.goto(`/clubs/${clubId}/events/${eventId}?view=print&mode=layout`)
+  await page.goto(`/clubs/${clubId}/events/${eventId}?mode=layout`)
   const layoutPanel = page.getByRole('complementary', { name: 'Layout' })
   const gallery = page.getByRole('dialog', { name: 'Templates' })
 
@@ -285,7 +285,9 @@ test('three club colours, a wide logo in its own shape, and the logo in the club
   await waitSaved(page)
   expect((await saved(eventId)).printLayout?.mapArea?.bands?.map(b => b.color)).toEqual(['#1f5a3a', '#d9b44a', '#c8102e'])
 
-  // The white outline round the control numbers, for every course.
+  // The white outline round the control numbers, for every course: in Print, with the symbols.
+  await page.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Print' }).click()
+  await page.getByRole('tab', { name: 'Symbols and look' }).click()
   await page.getByRole('checkbox', { name: 'White outline on numbers' }).check()
   await waitSaved(page)
   expect((await saved(eventId)).numberOutline).toBe(true)

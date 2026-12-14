@@ -349,9 +349,20 @@
     "newCourse": "New course",
     "newCourseName": "Course name",
     "addCourse": "Add",
-    "length": "Length",
-    "controls": "Controls",
+    "controlCount_one": "{{count}} control",
+    "controlCount_other": "{{count}} controls",
     "km": "{{km}} km",
+    "mode": {
+      "label": "Mode",
+      "courses": "Courses",
+      "print": "Print",
+      "layout": "Layout"
+    },
+    "printPage": "Print {{name}}",
+    "printNothing": "Nothing to print yet",
+    "allControlsPage": "all controls",
+    "wholePage": "Whole page",
+    "wholePageHelp": "Show the whole page",
     "tabs": {
       "label": "Course panel",
       "controls": "Controls",
@@ -451,10 +462,7 @@
     }
   },
   "print": {
-    "open": "Print",
-    "back": "Back to editing",
     "toolbar": "Page",
-    "pageOf": "Page of",
     "paper": "Paper",
     "orientation": "Orientation",
     "portrait": "Portrait",
@@ -470,7 +478,7 @@
     "badScale": "Give the scale as a whole number from 500 to 100 000, for example 12500 for 1:12 500.",
     "fit": "Fit course",
     "fitHelp": "Centre the page on the course, and print it at a smaller scale if it does not fit on the page",
-    "cellSize": "Descriptions",
+    "cellSize": "Description size",
     "cellSizeOption": "{{size}} mm",
     "cellSizeHelp": "Size of each square on the printed description sheet (IOF: 5 to 7 mm)",
     "descriptions": "Description sheet",
@@ -487,7 +495,16 @@
     },
     "hint": "Drag the page to choose what is printed. Drag the description sheet to a free spot.",
     "mapLabel": "Map with the printed page: drag the page or the description sheet to move it",
-    "panel": "Print",
+    "tabs": {
+      "label": "Print settings",
+      "page": "Page",
+      "look": "Symbols and look",
+      "output": "Output"
+    },
+    "mapArea": "Map area",
+    "look": "Look",
+    "pages": "Pages to print",
+    "makeWhat": "Pages: {{courses}}",
     "selected": "{{count}} of {{total}} selected",
     "summary": "{{paper}} · {{scale}} · {{length}} km",
     "summaryAll": "{{paper}} · {{scale}} · {{count}} controls",
@@ -522,7 +539,7 @@
       "intro": "Livelox shows the routes runners took, from their GPS watches or phones, on the map, so you can compare route choices after the training. Adding an event is free; you need a Livelox account.",
       "download": {
         "title": "Download the course data",
-        "body": "Open the event, choose <strong>Print</strong> and then <strong>Download IOF XML</strong> under Course data. The file holds every course with its controls."
+        "body": "Open the event, choose <strong>Print</strong>, then the <strong>Output</strong> tab, and <strong>Download IOF XML</strong> under Course data. The file holds every course with its controls."
       },
       "event": {
         "title": "Create the event in Livelox",
@@ -564,12 +581,12 @@
       },
       "print": {
         "title": "Print",
-        "body": "Choose <strong>Print</strong>. Drag the page over the map to choose what is printed, and the description sheet to a free spot; choose paper, orientation, scale and description size. Tick the courses to print, and <strong>All controls</strong> for whoever puts out the controls, then <strong>Make PDF</strong>. The PDF is ready to download in a few seconds to a minute."
+        "body": "Choose <strong>Print</strong> at the top of the panel. Drag the page over the map to choose what is printed, and the description sheet to a free spot; choose paper, orientation, scale and description size in the panel. Under <strong>Output</strong>, tick the courses to print, and <strong>All controls</strong> for whoever puts out the controls, then <strong>Make PDF</strong>. The PDF is ready to download in a few seconds to a minute."
       },
       "printTip": "Print the PDF at actual size (100 %). “Fit to page” or “shrink to fit” in the print dialog makes the map smaller, and then the scale is wrong.",
       "livelox": {
         "title": "Show the routes in Livelox",
-        "body": "Download the course data as IOF XML from the print view and upload it to Livelox. See <livelox>how to put a training on Livelox</livelox>."
+        "body": "In <strong>Print</strong>, under <strong>Output</strong>, download the course data as IOF XML and upload it to Livelox. See <livelox>how to put a training on Livelox</livelox>."
       },
       "account": "You can download what is stored about you, or delete your account, on <strong>Your account</strong> in the menu under your picture."
     },
@@ -626,14 +643,9 @@
     "sponsorLabel": "{{name}} is a sponsor"
   },
   "layout": {
-    "modeLabel": "View",
-    "mode": {
-      "page": "Page on map",
-      "layout": "Layout"
-    },
     "hint": "Click an element to change it, drag it to move it, drag its handles to resize it (Alt: no snapping). Arrow keys move it.",
-    "panel": "Layout",
-    "shared": "Shared layout: changes apply to every course.",
+    "shared": "Shared layout, used by every course.",
+    "tabs": "Layout panel",
     "own": "Own layout: changes apply to {{course}} only.",
     "useShared": "Use the shared layout again",
     "useSharedConfirm": "{{course}} will print with the shared layout again; its own layout goes.",

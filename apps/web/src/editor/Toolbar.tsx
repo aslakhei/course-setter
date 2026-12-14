@@ -70,12 +70,54 @@ function Icon({ tool }: { tool: Tool }) {
   )
 }
 
-function Divider() {
+export function Divider() {
   return <span aria-hidden="true" className="mx-1 h-5 w-px bg-line" />
 }
 
-const buttonClass = (active: boolean) =>
-  `flex h-8 items-center gap-1.5 rounded border px-2.5 text-[13px] ${active ? 'border-brand-200 bg-brand-50 font-semibold' : 'border-transparent hover:bg-subtle'}`
+/** A button in the bar above the map; `active` for the chosen tool. */
+export const barButtonClass = (active = false) =>
+  `flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[13px] disabled:text-faint disabled:hover:bg-transparent ${active ? 'border-brand-200 bg-brand-50 font-semibold' : 'border-transparent hover:bg-subtle'}`
+
+/** The bar above the map: what is placed or done on the map in each mode, and a hint at the end. */
+export function MapBar({ label, hint, children }: { label: string; hint: string; children: ReactNode }) {
+  return (
+    <div
+      role="toolbar"
+      aria-label={label}
+      className="flex min-h-11 flex-wrap items-center gap-1 border-t border-line-soft bg-surface px-3 py-1"
+    >
+      {children}
+      {/* One line in every mode, so the map stays put when the mode changes; the whole hint on hover. */}
+      <span title={hint} className="min-w-0 flex-1 truncate pl-3 text-right text-[13px] text-muted">
+        {hint}
+      </span>
+    </div>
+  )
+}
+
+export function UndoRedo({
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
+}: {
+  canUndo: boolean
+  canRedo: boolean
+  onUndo: () => void
+  onRedo: () => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <>
+      <button type="button" onClick={onUndo} disabled={!canUndo} className={barButtonClass()}>
+        {t('editor.undo')}
+      </button>
+      <button type="button" onClick={onRedo} disabled={!canRedo} className={barButtonClass()}>
+        {t('editor.redo')}
+      </button>
+    </>
+  )
+}
 
 export function Toolbar({
   standard,
@@ -98,7 +140,7 @@ export function Toolbar({
 }) {
   const { t } = useTranslation()
   const toolButton = (name: Tool) => (
-    <button key={name} type="button" aria-pressed={tool === name} onClick={() => onTool(name)} className={buttonClass(tool === name)}>
+    <button key={name} type="button" aria-pressed={tool === name} onClick={() => onTool(name)} className={barButtonClass(tool === name)}>
       <Icon tool={name} />
       {t(`editor.tools.${name}`)}
     </button>
@@ -107,17 +149,13 @@ export function Toolbar({
   const special = specials.includes(tool) ? tool : null
 
   return (
-    <div
-      role="toolbar"
-      aria-label={t('editor.tools.label')}
-      className="flex min-h-11 flex-wrap items-center gap-1 border-t border-line-soft bg-surface px-3 py-1"
-    >
+    <MapBar label={t('editor.tools.label')} hint={hint}>
       {toolButton('select')}
       <Divider />
       {(['start', 'control', 'finish'] as const).map(toolButton)}
       <Menu
         label={t('editor.tools.special')}
-        buttonClassName={buttonClass(special !== null)}
+        buttonClassName={barButtonClass(special !== null)}
         button={
           <>
             {special && <Icon tool={special} />}
@@ -152,24 +190,7 @@ export function Toolbar({
       <Divider />
       {toolButton('bend')}
       <Divider />
-      <button
-        type="button"
-        onClick={onUndo}
-        disabled={!canUndo}
-        className="h-8 rounded px-2.5 text-[13px] hover:bg-subtle disabled:text-faint disabled:hover:bg-transparent"
-      >
-        {t('editor.undo')}
-      </button>
-      <button
-        type="button"
-        onClick={onRedo}
-        disabled={!canRedo}
-        className="h-8 rounded px-2.5 text-[13px] hover:bg-subtle disabled:text-faint disabled:hover:bg-transparent"
-      >
-        {t('editor.redo')}
-      </button>
-      <span className="grow" />
-      <span className="text-[13px] text-muted">{hint}</span>
-    </div>
+      <UndoRedo canUndo={canUndo} canRedo={canRedo} onUndo={onUndo} onRedo={onRedo} />
+    </MapBar>
   )
 }
