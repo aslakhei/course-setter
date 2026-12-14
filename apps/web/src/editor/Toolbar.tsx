@@ -2,6 +2,7 @@ import { SPECIALS_BY_STANDARD, type Standard } from '@course-setter/core'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Menu, menuItemClass } from '../components/Menu.tsx'
+import { ariaKeysOf, withKeys } from './shortcuts.ts'
 import type { Tool } from './state.ts'
 
 const icons: Record<Tool, ReactNode> = {
@@ -109,10 +110,24 @@ export function UndoRedo({
   const { t } = useTranslation()
   return (
     <>
-      <button type="button" onClick={onUndo} disabled={!canUndo} className={barButtonClass()}>
+      <button
+        type="button"
+        onClick={onUndo}
+        disabled={!canUndo}
+        title={withKeys(t('editor.undo'), 'undo')}
+        aria-keyshortcuts={ariaKeysOf('undo')}
+        className={barButtonClass()}
+      >
         {t('editor.undo')}
       </button>
-      <button type="button" onClick={onRedo} disabled={!canRedo} className={barButtonClass()}>
+      <button
+        type="button"
+        onClick={onRedo}
+        disabled={!canRedo}
+        title={withKeys(t('editor.redo'), 'redo')}
+        aria-keyshortcuts={ariaKeysOf('redo')}
+        className={barButtonClass()}
+      >
         {t('editor.redo')}
       </button>
     </>
@@ -140,7 +155,15 @@ export function Toolbar({
 }) {
   const { t } = useTranslation()
   const toolButton = (name: Tool) => (
-    <button key={name} type="button" aria-pressed={tool === name} onClick={() => onTool(name)} className={barButtonClass(tool === name)}>
+    <button
+      key={name}
+      type="button"
+      aria-pressed={tool === name}
+      title={withKeys(t(`editor.tools.${name}`), name)}
+      aria-keyshortcuts={ariaKeysOf(name)}
+      onClick={() => onTool(name)}
+      className={barButtonClass(tool === name)}
+    >
       <Icon tool={name} />
       {t(`editor.tools.${name}`)}
     </button>
@@ -174,6 +197,8 @@ export function Toolbar({
                   type="button"
                   className={`${menuItemClass} ${tool === name ? 'font-semibold' : ''}`}
                   aria-pressed={tool === name}
+                  title={withKeys(t(`editor.tools.${name}`), name)}
+                  aria-keyshortcuts={ariaKeysOf(name)}
                   onClick={() => {
                     onTool(name)
                     close()

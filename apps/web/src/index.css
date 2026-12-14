@@ -160,3 +160,13 @@
 .course-layer {
   mix-blend-mode: multiply;
 }
+
+/* Space held: the map pans (see editor/spacePan.ts), whatever the pointer would otherwise do. */
+body[data-panning] [role="application"],
+body[data-panning] [role="application"] * {
+  cursor: grab;
+}
+body[data-panning] [role="application"]:active,
+body[data-panning] [role="application"] *:active {
+  cursor: grabbing;
+}

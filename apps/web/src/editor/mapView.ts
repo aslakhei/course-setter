@@ -25,3 +25,13 @@ export function followView(map: OlMap, kept: RefObject<MapView | null>, element:
   })
   return start !== null
 }
+
+/** A view change asked for from outside the map (keys, buttons); `id` counts them, so each one acts once. */
+export type ViewRequest = { id: number; view: 'in' | 'out' | 'fit' }
+
+/** One step in or out, smoothly. */
+export function zoomStep(map: OlMap, by: 1 | -1) {
+  const view = map.getView()
+  const zoom = view.getZoom()
+  if (zoom !== undefined) view.animate({ zoom: zoom + by, duration: 150 })
+}

@@ -27,6 +27,7 @@ import { formatKm } from './CoursePanel.tsx'
 import { PanelFooter, PanelHead, PanelSection, PanelTabs } from './EditorPanel.tsx'
 import type { AppliesTo } from './layout.ts'
 import { CELL_SIZES, formatPaper, PRINT_SCALES, parseScale } from './print.ts'
+import { ariaKeysOf, withKeys } from './shortcuts.ts'
 import { barButtonClass, Divider, MapBar } from './Toolbar.tsx'
 import type { SaveStatus } from './useAutosave.ts'
 
@@ -111,7 +112,13 @@ export function PrintBar({
           {t('print.useShared')}
         </button>
       )}
-      <button type="button" className={barButtonClass()} onClick={onWholePage} title={t('editor.wholePageHelp')}>
+      <button
+        type="button"
+        className={barButtonClass()}
+        onClick={onWholePage}
+        title={withKeys(t('editor.wholePageHelp'), 'fit')}
+        aria-keyshortcuts={ariaKeysOf('fit')}
+      >
         {t('editor.wholePage')}
       </button>
       <Divider />
