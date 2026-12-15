@@ -996,11 +996,13 @@
       "heading": "Page layout",
       "help": "Choose a ready-made layout for the page: title, logo and club colours in a few clicks. Every course gets it.",
       "choose": "Choose a layout",
-      "hint": "Choose a layout in the panel. Drag the description sheet to a free spot."
+      "hint": "Choose a layout in the panel. Drag the description sheet to a free spot.",
+      "ownKept": "{{course}} has a page layout of its own, made in Advanced, and keeps it. A layout chosen here goes to the other courses."
     },
     "hint": {
       "select": "Drag a control or its number to move it; click to select. Arrow keys move the selection, Delete takes it out of {{course}}.",
       "selectAll": "Drag a control to move it; click to select. Arrow keys move the selection, Delete removes it from the event."
-    }
+    },
+    "saveFailed": "Not saved. Try again."
   }
 }

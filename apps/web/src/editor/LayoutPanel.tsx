@@ -407,7 +407,18 @@ export function SimpleLayoutBar({ undo }: { undo: ReactNode }) {
 }
 
 /** Layout mode's panel in the Simple editor: the page gets a ready-made layout (a template) for every course. */
-export function SimpleLayoutPanel({ picker, note, onOpenTemplates }: { picker: ReactNode; note: ReactNode; onOpenTemplates: () => void }) {
+export function SimpleLayoutPanel({
+  picker,
+  note,
+  keepsOwn,
+  onOpenTemplates,
+}: {
+  picker: ReactNode
+  note: ReactNode
+  /** The shown course's name when it has a layout of its own (made in Advanced), which a template leaves alone. */
+  keepsOwn: string | null
+  onOpenTemplates: () => void
+}) {
   const { t } = useTranslation()
   return (
     <>
@@ -421,6 +432,11 @@ export function SimpleLayoutPanel({ picker, note, onOpenTemplates }: { picker: R
             {t('level.layout.heading')}
           </h3>
           <p className="m-0 text-[13px]">{t('level.layout.help')}</p>
+          {keepsOwn && (
+            <p data-testid="keeps-own-layout" className="m-0 text-[13px] text-muted">
+              {t('level.layout.ownKept', { course: keepsOwn })}
+            </p>
+          )}
         </section>
       </PanelBody>
       <PanelFooter>

@@ -48,7 +48,10 @@ async function dragOnMap(page: Page, from: Point, by: [number, number]) {
   await page.waitForTimeout(250)
 }
 
-/** A course with a start, a control, a crossing point and a finish; a bend, a first aid post and outlined numbers. */
+/**
+ * A course with a start, a control, a crossing point and a finish; a short course with a page layout of
+ * its own; a bend, a first aid post and outlined numbers.
+ */
 const madeInAdvanced = (): EventDoc => ({
   schemaVersion: 1,
   standard: 'isom',
@@ -66,6 +69,15 @@ const madeInAdvanced = (): EventDoc => ({
       printScale: 10000,
       bends: { 'a>x': [[1550, 1300]] },
       numberPositions: {},
+    },
+    {
+      id: 'L',
+      name: 'Short',
+      controls: ['s', 'a', 'f'],
+      printScale: 10000,
+      bends: {},
+      numberPositions: {},
+      print: { paper: 'A4', orientation: 'landscape', center: [1500, 1000], margin: 5, layout: [], ownLayout: { elements: [] } },
     },
   ],
   specials: [{ id: 'aid', kind: 'firstAid', points: [[1300, 700]] }],
@@ -109,7 +121,9 @@ test('a new user edits in Simple: the basics only, Advanced content shown, locke
   // The note lists what was made in Advanced.
   const panel = page.getByRole('complementary', { name: 'Courses' })
   const note = panel.getByTestId('advanced-note')
-  await expect(note).toContainText('1 special symbol, 1 crossing point, 1 bend in a leg, outlined control numbers.')
+  await expect(note).toContainText(
+    '1 special symbol, 1 crossing point, 1 bend in a leg, own page layout for Short, outlined control numbers.',
+  )
 
   // The crossing point is in the list, but cannot be selected, moved in the course or removed.
   const stops = panel.getByRole('list', { name: 'Long' })
@@ -150,6 +164,12 @@ test('a new user edits in Simple: the basics only, Advanced content shown, locke
   await expect(print.getByRole('tab')).toHaveText(['Page', 'Output'])
   await expect(print.getByRole('group', { name: 'Applies to' })).toHaveCount(0)
   await expect(print.getByRole('checkbox', { name: 'Description sheet' })).toBeChecked()
+  // The description sheet goes off on every page, not only the shown one.
+  await print.getByRole('checkbox', { name: 'Description sheet' }).uncheck()
+  await waitSaved(page)
+  now = await saved(eventId)
+  for (const settings of [now.courses[0]?.print, now.courses[1]?.print, now.allControls?.print])
+    expect(settings?.layout.some(e => e.kind === 'descriptions')).toBe(false)
   await expect(print.getByTestId('advanced-note')).toBeVisible()
   await print.getByRole('tab', { name: 'Output' }).click()
   await expect(print.getByRole('heading', { name: 'Course data (IOF XML)' })).toHaveCount(0)
@@ -161,8 +181,14 @@ test('a new user edits in Simple: the basics only, Advanced content shown, locke
   const layout = page.getByRole('complementary', { name: 'Layout' })
   await expect(layout.getByRole('tab')).toHaveCount(0)
   await expect(page.getByRole('toolbar', { name: 'Add' })).toHaveCount(0)
+  await expect(layout.getByTestId('keeps-own-layout')).toHaveCount(0)
+  // Short keeps the layout of its own made in Advanced, and says so.
+  const picker = page.getByRole('combobox', { name: 'Course' })
+  await picker.selectOption('L')
+  await expect(layout.getByTestId('keeps-own-layout')).toContainText('Short has a page layout of its own')
   await layout.getByRole('button', { name: 'Choose a layout' }).click()
   const gallery = page.getByRole('dialog')
+  await expect(gallery.getByText(/Short has a page layout of its own/)).toBeVisible()
   await expect(gallery.getByText('Use for')).toHaveCount(0)
   await expect(gallery.getByLabel('Save the current layout as a template')).toHaveCount(0)
   await gallery.getByRole('button', { name: 'Use this template' }).click()
@@ -171,6 +197,8 @@ test('a new user edits in Simple: the basics only, Advanced content shown, locke
   now = await saved(eventId)
   expect(now.printLayout?.elements.length).toBeGreaterThan(0)
   expect(now.courses[0]?.print?.ownLayout).toBeUndefined()
+  expect(now.courses[1]?.print?.ownLayout).toEqual({ elements: [] })
+  await picker.selectOption('K')
 
   // Accessible in Simple, the note included.
   const result = await new AxeBuilder({ page })
@@ -189,12 +217,14 @@ test('a new user edits in Simple: the basics only, Advanced content shown, locke
   await expect(page.getByRole('complementary', { name: 'Layout' }).getByRole('tab', { name: 'Layers' })).toBeVisible()
   await expect(page.getByTestId('advanced-note')).toHaveCount(0)
   await modes.getByRole('button', { name: 'Courses' }).click()
-  await expect(tools.getByRole('button', { name: 'Bend leg' })).toBeVisible()
+  await tools.getByRole('button', { name: 'Bend leg' }).click()
+  await expect(tools.getByRole('button', { name: 'Bend leg' })).toHaveAttribute('aria-pressed', 'true')
 
-  // And back to Simple from the header; nothing made in Advanced was lost on the way.
+  // And back to Simple from the header: the Bend leg tool is let go of; nothing made in Advanced was lost.
   await level.getByRole('button', { name: 'Simple' }).click()
   await expect.poll(() => levelOf(ada.id)).toBe('simple')
   await expect(tools.getByRole('button', { name: 'Bend leg' })).toHaveCount(0)
+  await expect(tools.getByRole('button', { name: 'Select', exact: true })).toHaveAttribute('aria-pressed', 'true')
   now = await saved(eventId)
   expect(now.specials).toEqual(doc.specials)
   expect(now.numberOutline).toBe(true)

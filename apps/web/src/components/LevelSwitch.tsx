@@ -3,7 +3,16 @@
 import { useTranslation } from 'react-i18next'
 import { EDITOR_LEVELS, type EditorLevel } from '../lib/profile.ts'
 
-export function LevelSwitch({ level, onLevel }: { level: EditorLevel; onLevel: (level: EditorLevel) => void }) {
+export function LevelSwitch({
+  level,
+  onLevel,
+  failed = false,
+}: {
+  level: EditorLevel
+  onLevel: (level: EditorLevel) => void
+  /** The last switch could not be stored. */
+  failed?: boolean
+}) {
   const { t } = useTranslation()
   return (
     <fieldset className="m-0 flex min-w-0 items-center gap-2 border-0 p-0" title={t('level.switchHelp')}>
@@ -24,6 +33,11 @@ export function LevelSwitch({ level, onLevel }: { level: EditorLevel; onLevel: (
           </button>
         ))}
       </span>
+      {failed && (
+        <span role="alert" className="text-[13px] text-danger">
+          {t('level.saveFailed')}
+        </span>
+      )}
     </fieldset>
   )
 }

@@ -40,6 +40,7 @@ export function TemplateGallery({
   onDelete,
   onClose,
   simple = false,
+  keepsOwn = null,
 }: {
   branding: Branding
   courseName: string
@@ -58,6 +59,8 @@ export function TemplateGallery({
   onClose: () => void
   /** The Simple editor: a template is used for every course, keeping the sheets; no saving or deleting. */
   simple?: boolean
+  /** The shown course's name when it keeps a layout of its own (Simple: a template goes to the other courses). */
+  keepsOwn?: string | null
 }) {
   const { t } = useTranslation()
   const [tab, setTab] = useState<Tab>('universal')
@@ -210,6 +213,7 @@ export function TemplateGallery({
                 </label>
               </>
             )}
+            {keepsOwn && <span className="text-xs text-muted">{t('level.layout.ownKept', { course: keepsOwn })}</span>}
             <span className="text-xs text-muted">{t('templates.copied')}</span>
             <Button variant="primary" size="lg" onClick={() => onApply(selected.layout, to, keepSheets)}>
               {t('templates.use')}
