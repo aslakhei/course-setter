@@ -103,16 +103,20 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: 'help', keys: '?', match: ['?'], modes: ALL, group: 'modes', command: { kind: 'help' }, label: 'shortcuts.help' },
 ]
 
+/** What Simple still does in Layout: undo and redo, and dragging the description sheet. */
+const SIMPLE_LAYOUT_EDITS = new Set(['undo', 'redo', 'drag'])
+
 /**
  * The shortcuts of an editor level. Simple has no tools beyond start, control and finish, draws no
- * lines or areas, and edits nothing on the page in Layout (it only applies templates there).
+ * lines or areas, and edits nothing on the page in Layout but the description sheet's place (it
+ * applies templates there).
  */
 export function shortcutsFor(level: EditorLevel): Shortcut[] {
   if (level === 'advanced') return [...SHORTCUTS]
   return SHORTCUTS.flatMap(s => {
     if (s.advanced || (s.command?.kind === 'tool' && !toolAllowed(level, s.command.tool))) return []
     if (s.group !== 'edit') return [s]
-    const modes = s.modes.filter(m => m !== 'layout')
+    const modes = SIMPLE_LAYOUT_EDITS.has(s.id) ? s.modes : s.modes.filter(m => m !== 'layout')
     return modes.length ? [{ ...s, modes }] : []
   })
 }

@@ -53,7 +53,7 @@ export function AccountPage() {
       <Panel title={t('level.label')} titleId="account-editor" className="max-w-xl">
         <div className="flex flex-col items-start gap-2.5 px-3.5 py-3">
           <p className="m-0 text-[14px]">{t('level.accountHelp')}</p>
-          {editor.ready && <LevelSwitch level={editor.level} onLevel={editor.setLevel} />}
+          {editor.ready && <LevelSwitch level={editor.level} onLevel={editor.setLevel} failed={editor.failed} />}
           <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[13px]">
             <dt className="font-semibold">{t('level.simple')}</dt>
             <dd className="m-0 text-body">{t('level.simpleHelp')}</dd>

@@ -81,6 +81,15 @@ describe('editor level', () => {
     expect(advancedContent(changePrint(basic(), 'A', 'Event', { printScale: 7500 }, 'all', [0, 0]))).toEqual([])
   })
 
+  it('counts only the bends of legs the course has', () => {
+    // The leg c>f is bent; then a control goes between c and f, so the bend is no longer drawn.
+    let doc = setLegBends(basic(), 'A', 'c', 'f', [[150, 20]])
+    expect(advancedContent(doc)).toEqual([{ kind: 'bends', count: 1 }])
+    doc = addControl(doc, { id: 'd', kind: 'control', position: [150, 0], code: 32 })
+    doc = insertCourseControl(doc, 'A', 'd', 2)
+    expect(advancedContent(doc)).toEqual([])
+  })
+
   it('lists what was made in Advanced', () => {
     expect(advancedContent(withAdvanced())).toEqual([
       { kind: 'specials', count: 1 },
@@ -100,8 +109,12 @@ describe('shortcuts in Simple', () => {
     for (const id of ['select', 'start', 'control', 'finish', 'lastTool', 'undo', 'delete', 'help']) expect(ids).toContain(id)
     for (const id of ['bend', 'crossingPoint', 'mapIssue', 'markedRoute', 'oobArea', 'finishLine', 'removePoint', 'nudge', 'nudgeFar'])
       expect(ids).not.toContain(id)
-    // Nothing is edited on the page in Simple's Layout mode.
-    expect(shortcutsFor('simple').filter(s => s.group === 'edit' && s.modes.includes('layout'))).toEqual([])
+    // In Simple's Layout mode only undo, redo and dragging the description sheet edit anything.
+    expect(
+      shortcutsFor('simple')
+        .filter(s => s.group === 'edit' && s.modes.includes('layout'))
+        .map(s => s.id),
+    ).toEqual(['undo', 'redo', 'drag'])
     expect(shortcutsFor('advanced')).toEqual([...SHORTCUTS])
   })
 

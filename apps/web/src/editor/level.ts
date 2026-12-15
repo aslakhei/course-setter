@@ -1,6 +1,6 @@
 // What the Simple editor offers, and what in an event was made with the Advanced one. Simple only hides:
 // anything made in Advanced is still drawn and printed, but locked, so nothing is lost by switching.
-import { DEFAULT_CELL_SIZE, type EventDoc, followsPage, followsSize } from '@course-setter/core'
+import { type Course, DEFAULT_CELL_SIZE, type EventDoc, followsPage, followsSize, legKey } from '@course-setter/core'
 import type { EditorLevel } from '../lib/profile.ts'
 import type { BendRef, Tool } from './state.ts'
 
@@ -42,6 +42,15 @@ export function allowedSelection(
   }
 }
 
+/**
+ * The bend points on a course's legs. Bends of a leg the course no longer has are kept (they come back
+ * with the leg) but are not drawn, so they are not counted.
+ */
+function bendsOnLegs(course: Course): number {
+  const legs = new Set(course.controls.slice(1).map((to, i) => legKey(course.controls[i] ?? '', to)))
+  return Object.entries(course.bends).reduce((n, [key, points]) => n + (legs.has(key) ? points.length : 0), 0)
+}
+
 /** One kind of thing in an event that only the Advanced editor makes, with how many or where. */
 export type AdvancedItem =
   | { kind: 'specials' | 'crossingPoints' | 'markedRoutes' | 'mapIssues' | 'bends' | 'whiteAreas'; count: number }
@@ -64,7 +73,7 @@ export function advancedContent(doc: EventDoc): AdvancedItem[] {
   count('mapIssues', controls('mapIssue'))
   count(
     'bends',
-    doc.courses.reduce((n, c) => n + Object.values(c.bends).reduce((m, points) => m + points.length, 0), 0),
+    doc.courses.reduce((n, c) => n + bendsOnLegs(c), 0),
   )
   const ownAreas = doc.courses.reduce((n, c) => n + (c.print?.ownLayout?.whiteAreas?.length ?? 0), 0)
   count('whiteAreas', (doc.printLayout?.whiteAreas?.length ?? 0) + ownAreas)

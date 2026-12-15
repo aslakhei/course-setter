@@ -20,6 +20,8 @@ export function useEditorLevel(): {
   /** False until the level is known (or could not be read): the editor waits for it, so it does not flash Advanced. */
   ready: boolean
   setLevel: (level: EditorLevel) => void
+  /** The last switch could not be stored. */
+  failed: boolean
 } {
   const session = useSession()
   const userId = session?.user.id ?? ''
@@ -38,7 +40,8 @@ export function useEditorLevel(): {
       const { error } = await supabase.from('profiles').update({ editor_level: level }).eq('id', userId)
       if (error) throw new ApiError(error)
     },
-    // Switch at once; go back if it was not stored.
+    // Switch at once; afterwards, show what is stored (a failed switch, or one of two quick ones, is
+    // put right).
     onMutate: async level => {
       await queryClient.cancelQueries({ queryKey: levelKey(userId) })
       const before = queryClient.getQueryData<EditorLevel>(levelKey(userId))
@@ -48,6 +51,12 @@ export function useEditorLevel(): {
     onError: (_error, _level, context) => {
       if (context?.before) queryClient.setQueryData(levelKey(userId), context.before)
     },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: levelKey(userId) }),
   })
-  return { level: query.data ?? 'advanced', ready: !query.isPending, setLevel: level => mutation.mutate(level) }
+  return {
+    level: query.data ?? 'advanced',
+    ready: !query.isPending,
+    setLevel: level => mutation.mutate(level),
+    failed: mutation.isError,
+  }
 }

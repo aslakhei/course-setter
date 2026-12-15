@@ -143,6 +143,7 @@ export function EditorPage() {
       members={members.data}
       level={level.level}
       onLevel={level.setLevel}
+      levelFailed={level.failed}
     />
   )
 }
@@ -154,6 +155,7 @@ function Editor({
   members,
   level,
   onLevel,
+  levelFailed,
 }: {
   event: EventDetail
   version: MapVersionDetail
@@ -162,6 +164,8 @@ function Editor({
   /** Simple or Advanced: Simple hides what it does not offer and locks what was made in Advanced. */
   level: EditorLevel
   onLevel: (level: EditorLevel) => void
+  /** The last switch of level could not be stored. */
+  levelFailed: boolean
 }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -174,18 +178,16 @@ function Editor({
   const lockedId = useCallback((id: string) => isLocked(level, doc, id), [level, doc])
   // In Simple: what was made in Advanced, listed under the picker in every mode.
   const advanced = useMemo(() => (simple ? advancedContent(doc) : []), [simple, doc])
-  /** Switching to Simple lets go of a tool and a selection it does not offer. */
-  const switchLevel = (next: EditorLevel) => {
-    if (next === 'simple') {
-      if (!toolAllowed(next, state.tool)) dispatch({ type: 'tool', tool: 'select' })
-      const kept = allowedSelection(next, doc, state)
-      if (kept.selected !== state.selected || kept.bend !== state.bend) dispatch({ type: 'select', controlId: kept.selected })
-      setLayoutSelected([])
-      setPen(null)
-    }
-    onLevel(next)
-  }
-  const note = <AdvancedNote items={advanced} onAdvanced={() => switchLevel('advanced')} />
+  // In Simple, however the level came to change (the header, the note, or the account page in another
+  // tab, read again when this one gets focus): let go of a tool and a selection Simple does not offer.
+  const { tool, selected, bend } = state
+  useEffect(() => {
+    if (level !== 'simple') return
+    if (!toolAllowed(level, tool)) dispatch({ type: 'tool', tool: 'select' })
+    const kept = allowedSelection(level, doc, { selected, bend })
+    if (kept.selected !== selected || kept.bend !== bend) dispatch({ type: 'select', controlId: kept.selected })
+  }, [level, doc, tool, selected, bend])
+  const note = <AdvancedNote items={advanced} onAdvanced={() => onLevel('advanced')} />
   const autosave = useAutosave(event.id, doc, event.revision)
   const [accessOpen, setAccessOpen] = useState(false)
   const [resolving, setResolving] = useState(false)
@@ -254,6 +256,12 @@ function Editor({
   const [layoutSelected, setLayoutSelected] = useState<string[]>([])
   // Drawing a white area with the pen, and the selected point of a selected white area.
   const [pen, setPen] = useState<Pen | null>(null)
+  // Nothing on the page is selected or drawn in Simple.
+  useEffect(() => {
+    if (!simple) return
+    setLayoutSelected([])
+    setPen(null)
+  }, [simple])
   const [templatesOpen, setTemplatesOpen] = useState(false)
   // What templates fill in: the club's logo and colours, and its sponsor images in the order they came.
   const clubImages = useLibrary({ scope: 'club', clubId: event.clubId })
@@ -720,6 +728,24 @@ function Editor({
     />
   )
   const own = printCourse ? { page: !followsPage(doc, printCourse), size: !followsSize(doc, printCourse) } : { page: false, size: false }
+  /**
+   * The description sheet on or off: on the shown page, or (Simple, where every change goes to all
+   * courses) on every page; a sheet that is already as asked stays where it is.
+   */
+  // Simple applies a template to every course, but leaves a course's own layout (made in Advanced) alone.
+  const keepsOwn = simple && printCourse && printSettings?.ownLayout ? printCourse.name : null
+  const printDescriptions = (show: boolean) => {
+    if (!printCourse || !printSettings) return
+    if (!simple) return setPrint(printCourse, showDescriptions(doc, printCourse, event.name, printSettings, show))
+    let next = doc
+    for (const id of printPages.map(c => c.id)) {
+      const c = courseById(next, id)
+      const settings = settingsOf(c, next)
+      if (settings.layout.some(e => e.kind === 'descriptions') === show) continue
+      next = setPrintSettings(next, id, showDescriptions(next, c, event.name, settings, show))
+    }
+    edit(next)
+  }
 
   return (
     <div className="flex h-[calc(100vh-3rem)] flex-col">
@@ -745,7 +771,7 @@ function Editor({
             ))}
           <span className="grow" />
           <SaveState status={autosave.status} savedAt={autosave.savedAt} />
-          <LevelSwitch level={level} onLevel={switchLevel} />
+          <LevelSwitch level={level} onLevel={onLevel} failed={levelFailed} />
           <Button
             aria-label={t('shortcuts.open')}
             title={withKeys(t('shortcuts.open'), 'help')}
@@ -869,7 +895,7 @@ function Editor({
         </main>
         <EditorPanel mode={shownMode} onMode={setMode} canPrint={printCourse !== null}>
           {layoutMode && shownPage && simple ? (
-            <SimpleLayoutPanel picker={picker} note={note} onOpenTemplates={() => setTemplatesOpen(true)} />
+            <SimpleLayoutPanel picker={picker} note={note} keepsOwn={keepsOwn} onOpenTemplates={() => setTemplatesOpen(true)} />
           ) : layoutMode && shownPage ? (
             <LayoutPanel
               doc={doc}
@@ -924,7 +950,7 @@ function Editor({
               onPaper={(paper, orientation) => changeCoursePrint({ paper, orientation })}
               onScale={printScale => changeCoursePrint({ printScale })}
               onCellSize={descriptionCellSize => changeCoursePrint({ descriptionCellSize })}
-              onDescriptions={show => setPrint(printCourse, showDescriptions(doc, printCourse, event.name, printSettings, show))}
+              onDescriptions={printDescriptions}
               numberOutline={doc.numberOutline === true}
               onNumberOutline={on => edit(setNumberOutline(doc, on))}
               simple={simple}
@@ -992,6 +1018,7 @@ function Editor({
           onDelete={tpl => deleteTemplate.mutate(tpl.id)}
           onClose={() => setTemplatesOpen(false)}
           simple={simple}
+          keepsOwn={keepsOwn}
         />
       )}
       {shortcutsOpen && <ShortcutsDialog level={level} onClose={() => setShortcutsOpen(false)} />}
