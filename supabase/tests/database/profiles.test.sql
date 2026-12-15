@@ -1,7 +1,7 @@
 -- Row-level security for profiles. Run with: pnpm db:test
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(9);
+select plan(14);
 
 insert into auth.users (id, instance_id, aud, role, email, raw_user_meta_data, created_at, updated_at)
 values
@@ -11,9 +11,15 @@ values
    'bo@example.com', '{"name": "Bo"}', now(), now());
 
 select results_eq(
-  $$ select display_name from public.profiles order by display_name $$,
+  $$ select display_name from public.profiles where id in ('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222') order by display_name $$,
   array['Ada', 'Bo'],
   'sign-up creates a profile with the name from Google'
+);
+
+select results_eq(
+  $$ select editor_level from public.profiles where id in ('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222') order by display_name $$,
+  array['simple', 'simple'],
+  'new users start in the simple editor'
 );
 
 -- Signed in as Ada.
@@ -43,6 +49,20 @@ select throws_ok(
   'a user cannot insert profiles'
 );
 
+select lives_ok(
+  $$ update public.profiles set editor_level = 'advanced' where id = '11111111-1111-1111-1111-111111111111' $$,
+  'a user can switch to the advanced editor'
+);
+
+select throws_ok(
+  $$ update public.profiles set editor_level = 'expert' where id = '11111111-1111-1111-1111-111111111111' $$,
+  '23514', null,
+  'the editor level is simple or advanced'
+);
+
+-- Ada tries to switch Bo: RLS hides the row (checked below as superuser).
+update public.profiles set editor_level = 'advanced' where id = '22222222-2222-2222-2222-222222222222';
+
 -- Ada tries to rename Bo: RLS hides the row, so nothing is updated (checked below as superuser).
 update public.profiles set display_name = 'Hacked' where id = '22222222-2222-2222-2222-222222222222';
 
@@ -70,10 +90,22 @@ select is(
   'the own rename was stored'
 );
 
+select is(
+  (select editor_level from public.profiles where id = '22222222-2222-2222-2222-222222222222'),
+  'simple',
+  'a user cannot switch someone else'
+);
+
+select is(
+  (select editor_level from public.profiles where id = '11111111-1111-1111-1111-111111111111'),
+  'advanced',
+  'the own switch was stored'
+);
+
 delete from auth.users where id = '11111111-1111-1111-1111-111111111111';
 
 select is(
-  (select count(*) from public.profiles),
+  (select count(*) from public.profiles where id in ('11111111-1111-1111-1111-111111111111', '22222222-2222-2222-2222-222222222222')),
   1::bigint,
   'deleting a user deletes their profile'
 );

@@ -39,6 +39,7 @@ export function TemplateGallery({
   saveFailed,
   onDelete,
   onClose,
+  simple = false,
 }: {
   branding: Branding
   courseName: string
@@ -55,6 +56,8 @@ export function TemplateGallery({
   saveFailed: boolean
   onDelete: (template: SavedTemplate) => void
   onClose: () => void
+  /** The Simple editor: a template is used for every course, keeping the sheets; no saving or deleting. */
+  simple?: boolean
 }) {
   const { t } = useTranslation()
   const [tab, setTab] = useState<Tab>('universal')
@@ -185,29 +188,33 @@ export function TemplateGallery({
               <PagePreview page={selectedPage} width={200} images={imageOf} label={t('templates.previewOf', { course: courseName })} />
             </div>
             <span className="text-center text-xs text-muted">{t('templates.previewHelp', { course: courseName })}</span>
-            <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
-              <legend className="mb-1 p-0 text-[13px] font-semibold">{t('templates.useFor')}</legend>
-              {(['all', 'course'] as const).map(o => (
-                <label key={o} className="flex items-center gap-2 text-[13px]">
-                  <input type="radio" name="template-for" className="accent-brand-600" checked={to === o} onChange={() => setTo(o)} />
-                  {o === 'all' ? t('templates.forAll') : t('templates.forCourse', { course: courseName })}
+            {!simple && (
+              <>
+                <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0">
+                  <legend className="mb-1 p-0 text-[13px] font-semibold">{t('templates.useFor')}</legend>
+                  {(['all', 'course'] as const).map(o => (
+                    <label key={o} className="flex items-center gap-2 text-[13px]">
+                      <input type="radio" name="template-for" className="accent-brand-600" checked={to === o} onChange={() => setTo(o)} />
+                      {o === 'all' ? t('templates.forAll') : t('templates.forCourse', { course: courseName })}
+                    </label>
+                  ))}
+                </fieldset>
+                <label className="flex items-center gap-2 text-[13px]">
+                  <input
+                    type="checkbox"
+                    className="size-4 accent-brand-600"
+                    checked={keepSheets}
+                    onChange={e => setKeepSheets(e.target.checked)}
+                  />
+                  {t('templates.keepSheets')}
                 </label>
-              ))}
-            </fieldset>
-            <label className="flex items-center gap-2 text-[13px]">
-              <input
-                type="checkbox"
-                className="size-4 accent-brand-600"
-                checked={keepSheets}
-                onChange={e => setKeepSheets(e.target.checked)}
-              />
-              {t('templates.keepSheets')}
-            </label>
+              </>
+            )}
             <span className="text-xs text-muted">{t('templates.copied')}</span>
             <Button variant="primary" size="lg" onClick={() => onApply(selected.layout, to, keepSheets)}>
               {t('templates.use')}
             </Button>
-            {selected.saved && canDelete(selected.saved) && (
+            {!simple && selected.saved && canDelete(selected.saved) && (
               <Button
                 size="sm"
                 variant="danger"
@@ -222,51 +229,53 @@ export function TemplateGallery({
           </aside>
         )}
       </div>
-      <form onSubmit={save} className="flex flex-wrap items-center gap-2.5 border-t border-line-soft pt-3">
-        <label htmlFor="template-name" className="text-[13px] font-semibold">
-          {t('templates.saveCurrent')}
-        </label>
-        <input
-          id="template-name"
-          className={`${fieldClass} w-56`}
-          maxLength={100}
-          value={name}
-          placeholder={t('templates.namePlaceholder')}
-          onChange={e => setName(e.target.value)}
-        />
-        <fieldset className="m-0 flex items-center gap-3 border-0 p-0">
-          <legend className="sr-only">{t('templates.saveAs')}</legend>
-          <label className="flex items-center gap-1.5 text-[13px]">
-            <input
-              type="radio"
-              name="template-scope"
-              className="accent-brand-600"
-              checked={scope === 'personal'}
-              onChange={() => setScope('personal')}
-            />
-            {t('templates.mine')}
+      {!simple && (
+        <form onSubmit={save} className="flex flex-wrap items-center gap-2.5 border-t border-line-soft pt-3">
+          <label htmlFor="template-name" className="text-[13px] font-semibold">
+            {t('templates.saveCurrent')}
           </label>
-          <label
-            className={`flex items-center gap-1.5 text-[13px] ${isAdmin ? '' : 'text-muted'}`}
-            title={isAdmin ? undefined : t('templates.adminsOnly')}
-          >
-            <input
-              type="radio"
-              name="template-scope"
-              className="accent-brand-600"
-              disabled={!isAdmin}
-              checked={scope === 'club'}
-              onChange={() => setScope('club')}
-            />
-            {t('templates.forClub', { club: clubName })}
-          </label>
-        </fieldset>
-        <Button type="submit" size="sm" disabled={!name.trim() || saving}>
-          {t('templates.save')}
-        </Button>
-        {savedNote && <span className="text-xs text-muted">{savedNote}</span>}
-        {saveFailed && <ErrorMessage>{t('common.error')}</ErrorMessage>}
-      </form>
+          <input
+            id="template-name"
+            className={`${fieldClass} w-56`}
+            maxLength={100}
+            value={name}
+            placeholder={t('templates.namePlaceholder')}
+            onChange={e => setName(e.target.value)}
+          />
+          <fieldset className="m-0 flex items-center gap-3 border-0 p-0">
+            <legend className="sr-only">{t('templates.saveAs')}</legend>
+            <label className="flex items-center gap-1.5 text-[13px]">
+              <input
+                type="radio"
+                name="template-scope"
+                className="accent-brand-600"
+                checked={scope === 'personal'}
+                onChange={() => setScope('personal')}
+              />
+              {t('templates.mine')}
+            </label>
+            <label
+              className={`flex items-center gap-1.5 text-[13px] ${isAdmin ? '' : 'text-muted'}`}
+              title={isAdmin ? undefined : t('templates.adminsOnly')}
+            >
+              <input
+                type="radio"
+                name="template-scope"
+                className="accent-brand-600"
+                disabled={!isAdmin}
+                checked={scope === 'club'}
+                onChange={() => setScope('club')}
+              />
+              {t('templates.forClub', { club: clubName })}
+            </label>
+          </fieldset>
+          <Button type="submit" size="sm" disabled={!name.trim() || saving}>
+            {t('templates.save')}
+          </Button>
+          {savedNote && <span className="text-xs text-muted">{savedNote}</span>}
+          {saveFailed && <ErrorMessage>{t('common.error')}</ErrorMessage>}
+        </form>
+      )}
     </Modal>
   )
 }

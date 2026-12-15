@@ -349,14 +349,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "avatar_url": string | null,"created_at": string,"display_name": string | null,"id": string
+                    "avatar_url": string | null,"created_at": string,"display_name": string | null,"editor_level": string,"id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "avatar_url"?: string | null,"created_at"?: string,"display_name"?: string | null,"id": string
+                    "avatar_url"?: string | null,"created_at"?: string,"display_name"?: string | null,"editor_level"?: string,"id": string
                   }
                   Update: {
-                    "avatar_url"?: string | null,"created_at"?: string,"display_name"?: string | null,"id"?: string
+                    "avatar_url"?: string | null,"created_at"?: string,"display_name"?: string | null,"editor_level"?: string,"id"?: string
                   }
                   Relationships: [
                     

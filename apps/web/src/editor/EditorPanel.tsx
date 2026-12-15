@@ -5,6 +5,7 @@ import { type FormEvent, type KeyboardEvent, type ReactNode, useId, useState } f
 import { useTranslation } from 'react-i18next'
 import { Button, fieldClass } from '../components/ui.tsx'
 import { formatKm } from './CoursePanel.tsx'
+import type { AdvancedItem } from './level.ts'
 import { ariaKeysOf, withKeys } from './shortcuts.ts'
 import { ALL_CONTROLS } from './state.ts'
 
@@ -238,6 +239,35 @@ export function PanelSection({ title, children }: { title: string; children: Rea
       </h3>
       {children}
     </section>
+  )
+}
+
+/**
+ * In the Simple editor: what the event has that only the Advanced editor makes or changes. It is kept
+ * and printed; the button switches to Advanced.
+ */
+export function AdvancedNote({ items, onAdvanced }: { items: AdvancedItem[]; onAdvanced: () => void }) {
+  const { t } = useTranslation()
+  if (items.length === 0) return null
+  const list = items
+    .map(item =>
+      'count' in item
+        ? t(`level.note.${item.kind}`, { count: item.count })
+        : 'courses' in item
+          ? t(`level.note.${item.kind}`, { courses: item.courses.join(', ') })
+          : t(`level.note.${item.kind}`),
+    )
+    .join(', ')
+  return (
+    <div role="note" data-testid="advanced-note" className="flex flex-col items-start gap-1.5 rounded-lg bg-subtle px-2.5 py-2 text-xs">
+      <span>
+        <strong className="font-semibold text-ink">{t('level.note.heading')}:</strong> {list}.
+      </span>
+      <span className="text-muted">{t('level.note.kept')}</span>
+      <Button size="sm" onClick={onAdvanced}>
+        {t('level.note.switch')}
+      </Button>
+    </div>
   )
 }
 

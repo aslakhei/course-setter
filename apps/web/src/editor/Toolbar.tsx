@@ -136,6 +136,7 @@ export function UndoRedo({
 
 export function Toolbar({
   standard,
+  simple,
   tool,
   onTool,
   canUndo,
@@ -145,6 +146,8 @@ export function Toolbar({
   hint,
 }: {
   standard: Standard
+  /** The Simple editor: start, controls and finish only (no special symbols, no bends). */
+  simple: boolean
   tool: Tool
   onTool: (tool: Tool) => void
   canUndo: boolean
@@ -176,44 +179,48 @@ export function Toolbar({
       {toolButton('select')}
       <Divider />
       {(['start', 'control', 'finish'] as const).map(toolButton)}
-      <Menu
-        label={t('editor.tools.special')}
-        buttonClassName={barButtonClass(special !== null)}
-        button={
-          <>
-            {special && <Icon tool={special} />}
-            {special ? t(`editor.tools.${special}`) : t('editor.tools.special')}
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
-              <path d="M6 9l6 6 6-6" />
-            </svg>
-          </>
-        }
-      >
-        {close => (
-          <ul className="m-0 list-none p-0">
-            {specials.map(name => (
-              <li key={name}>
-                <button
-                  type="button"
-                  className={`${menuItemClass} ${tool === name ? 'font-semibold' : ''}`}
-                  aria-pressed={tool === name}
-                  title={withKeys(t(`editor.tools.${name}`), name)}
-                  aria-keyshortcuts={ariaKeysOf(name)}
-                  onClick={() => {
-                    onTool(name)
-                    close()
-                  }}
-                >
-                  <Icon tool={name} />
-                  {t(`editor.tools.${name}`)}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Menu>
-      <Divider />
-      {toolButton('bend')}
+      {!simple && (
+        <>
+          <Menu
+            label={t('editor.tools.special')}
+            buttonClassName={barButtonClass(special !== null)}
+            button={
+              <>
+                {special && <Icon tool={special} />}
+                {special ? t(`editor.tools.${special}`) : t('editor.tools.special')}
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </>
+            }
+          >
+            {close => (
+              <ul className="m-0 list-none p-0">
+                {specials.map(name => (
+                  <li key={name}>
+                    <button
+                      type="button"
+                      className={`${menuItemClass} ${tool === name ? 'font-semibold' : ''}`}
+                      aria-pressed={tool === name}
+                      title={withKeys(t(`editor.tools.${name}`), name)}
+                      aria-keyshortcuts={ariaKeysOf(name)}
+                      onClick={() => {
+                        onTool(name)
+                        close()
+                      }}
+                    >
+                      <Icon tool={name} />
+                      {t(`editor.tools.${name}`)}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Menu>
+          <Divider />
+          {toolButton('bend')}
+        </>
+      )}
       <Divider />
       <UndoRedo canUndo={canUndo} canRedo={canRedo} onUndo={onUndo} onRedo={onRedo} />
     </MapBar>

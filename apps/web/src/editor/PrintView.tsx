@@ -231,6 +231,8 @@ export function PrintPanel({
   onDescriptions,
   numberOutline,
   onNumberOutline,
+  simple,
+  note,
 }: {
   eventId: string
   doc: EventDoc
@@ -259,9 +261,18 @@ export function PrintPanel({
   /** A white outline round the control numbers, on every course. */
   numberOutline: boolean
   onNumberOutline: (on: boolean) => void
+  /**
+   * The Simple editor: changes go to every course, the description sheet is on the Page tab, and the
+   * description size, number outline, one PDF per course and course data are left out.
+   */
+  simple: boolean
+  /** What the Simple editor shows of Advanced content, under the picker. */
+  note?: ReactNode
 }) {
   const { t } = useTranslation()
   const [tab, setTab] = useState<PrintTab>('page')
+  // Simple has no Symbols and look tab.
+  const shownTab: PrintTab = simple && tab === 'look' ? 'page' : tab
   const [chosen, setChosen] = useState<Set<string>>(() => new Set([shown.id]))
   const [separate, setSeparate] = useState(false)
   const exports = useExports(eventId)
@@ -301,6 +312,18 @@ export function PrintPanel({
     }
   }
 
+  const descriptionsSwitch = (
+    <label className="flex items-center gap-2 text-[13px]">
+      <input
+        type="checkbox"
+        className="size-4 accent-brand-600"
+        checked={settings.layout.some(e => e.kind === 'descriptions')}
+        onChange={e => onDescriptions(e.target.checked)}
+      />
+      {t('print.descriptions')}
+    </label>
+  )
+
   const page = (
     <>
       <PanelSection title={t('print.paper')}>
@@ -332,21 +355,14 @@ export function PrintPanel({
         </span>
         <span className="text-xs text-muted">{t('print.scaleHelp')}</span>
       </PanelSection>
+      {simple && <PanelSection title={t('print.descriptions')}>{descriptionsSwitch}</PanelSection>}
     </>
   )
 
   const look = (
     <>
       <PanelSection title={t('print.descriptions')}>
-        <label className="flex items-center gap-2 text-[13px]">
-          <input
-            type="checkbox"
-            className="size-4 accent-brand-600"
-            checked={settings.layout.some(e => e.kind === 'descriptions')}
-            onChange={e => onDescriptions(e.target.checked)}
-          />
-          {t('print.descriptions')}
-        </label>
+        {descriptionsSwitch}
         <span className="flex items-center gap-2">
           <label htmlFor="print-cell-size" className="text-[13px]">
             {t('print.cellSize')}
@@ -427,33 +443,37 @@ export function PrintPanel({
           )
         })}
       </ul>
-      <fieldset className="m-0 flex flex-col gap-1.5 border-0 border-t border-line px-3 py-3">
-        <legend className="float-left mb-1 text-[13px] font-semibold">{t('print.files')}</legend>
-        {[false, true].map(value => (
-          <label key={String(value)} className="clear-both flex items-center gap-2 text-[13px]">
-            <input
-              type="radio"
-              name="print-files"
-              className="accent-brand-600"
-              checked={separate === value}
-              disabled={courseIds.length < 2}
-              onChange={() => setSeparate(value)}
-            />
-            {value ? t('print.zip') : t('print.onePdf')}
-          </label>
-        ))}
-      </fieldset>
-      <section aria-labelledby="course-data-heading" className="flex flex-col items-start gap-1.5 border-t border-line px-3 py-3">
-        <h3 id="course-data-heading" className="m-0 text-[13px] font-semibold">
-          {t('print.courseData')}
-        </h3>
-        <span className="text-xs text-muted">{t('print.courseDataHelp')}</span>
-        <Button onClick={downloadXml}>{t('print.downloadXml')}</Button>
-        {leftOut.length > 0 && <span className="text-xs text-muted">{t('print.leftOut', { courses: leftOut.join(', ') })}</span>}
-        <Link to="/help/livelox" target="_blank" className="text-[13px]">
-          {t('print.liveloxHelp')}
-        </Link>
-      </section>
+      {!simple && (
+        <>
+          <fieldset className="m-0 flex flex-col gap-1.5 border-0 border-t border-line px-3 py-3">
+            <legend className="float-left mb-1 text-[13px] font-semibold">{t('print.files')}</legend>
+            {[false, true].map(value => (
+              <label key={String(value)} className="clear-both flex items-center gap-2 text-[13px]">
+                <input
+                  type="radio"
+                  name="print-files"
+                  className="accent-brand-600"
+                  checked={separate === value}
+                  disabled={courseIds.length < 2}
+                  onChange={() => setSeparate(value)}
+                />
+                {value ? t('print.zip') : t('print.onePdf')}
+              </label>
+            ))}
+          </fieldset>
+          <section aria-labelledby="course-data-heading" className="flex flex-col items-start gap-1.5 border-t border-line px-3 py-3">
+            <h3 id="course-data-heading" className="m-0 text-[13px] font-semibold">
+              {t('print.courseData')}
+            </h3>
+            <span className="text-xs text-muted">{t('print.courseDataHelp')}</span>
+            <Button onClick={downloadXml}>{t('print.downloadXml')}</Button>
+            {leftOut.length > 0 && <span className="text-xs text-muted">{t('print.leftOut', { courses: leftOut.join(', ') })}</span>}
+            <Link to="/help/livelox" target="_blank" className="text-[13px]">
+              {t('print.liveloxHelp')}
+            </Link>
+          </section>
+        </>
+      )}
       <section aria-label={t('print.recent')} className="flex flex-col gap-2 border-t border-line px-3 py-2.5">
         <h3 className="m-0 text-xs font-normal text-muted">{t('print.recent')}</h3>
         {exports.isError && <ErrorMessage>{t('common.error')}</ErrorMessage>}
@@ -509,20 +529,24 @@ export function PrintPanel({
     <>
       <PanelHead>
         {picker}
-        <AppliesToSwitch course={shown} appliesTo={appliesTo} onAppliesTo={onAppliesTo} />
-        {(own.page || own.size) && (
+        {!simple && <AppliesToSwitch course={shown} appliesTo={appliesTo} onAppliesTo={onAppliesTo} />}
+        {!simple && (own.page || own.size) && (
           <span className="text-xs text-muted" data-testid="print-own">
             {t(own.page && own.size ? 'print.own.both' : own.page ? 'print.own.page' : 'print.own.size')}
           </span>
         )}
+        {note}
       </PanelHead>
       <PanelTabs
         label={t('print.tabs.label')}
-        tabs={(['page', 'look', 'output'] as const).map(id => ({ id, label: t(`print.tabs.${id}`) }))}
-        value={tab}
+        tabs={(simple ? (['page', 'output'] as const) : (['page', 'look', 'output'] as const)).map(id => ({
+          id,
+          label: t(`print.tabs.${id}`),
+        }))}
+        value={shownTab}
         onChange={setTab}
       >
-        {tab === 'page' ? page : tab === 'look' ? look : output}
+        {shownTab === 'page' ? page : shownTab === 'look' ? look : output}
       </PanelTabs>
       <PanelFooter>
         <Button
@@ -530,7 +554,7 @@ export function PrintPanel({
           size="lg"
           disabled={courseIds.length === 0 || !saved || request.isPending}
           onClick={() => {
-            request.mutate({ courseIds, separate: separate && courseIds.length > 1 })
+            request.mutate({ courseIds, separate: !simple && separate && courseIds.length > 1 })
             // The PDF being made shows in Output.
             setTab('output')
           }}
