@@ -19,7 +19,7 @@ import { useTranslation } from 'react-i18next'
 import { Menu } from '../components/Menu.tsx'
 import { Button, ErrorMessage, fieldClass } from '../components/ui.tsx'
 import { useAssetRows } from '../lib/assets.ts'
-import { PanelFooter, PanelHead, PanelTabs } from './EditorPanel.tsx'
+import { PanelBody, PanelFooter, PanelHead, PanelTabs } from './EditorPanel.tsx'
 import { type ChosenImage, ImagePicker } from './ImagePicker.tsx'
 import { type AppliesTo, hiddenState, layerName, paletteElement, setHidden, whiteAreasOf } from './layout.ts'
 import { AppliesToSwitch } from './PrintView.tsx'
@@ -391,6 +391,42 @@ export function LayoutPanel(props: LayoutPanelProps) {
       </PanelTabs>
       <PanelFooter>
         <Button onClick={props.onOpenTemplates}>{t('templates.button')}</Button>
+      </PanelFooter>
+    </>
+  )
+}
+
+/** Layout mode's bar in the Simple editor: nothing to add to the page, only undo and redo. */
+export function SimpleLayoutBar({ undo }: { undo: ReactNode }) {
+  const { t } = useTranslation()
+  return (
+    <MapBar label={t('print.toolbar')} hint={t('level.layout.hint')}>
+      {undo}
+    </MapBar>
+  )
+}
+
+/** Layout mode's panel in the Simple editor: the page gets a ready-made layout (a template) for every course. */
+export function SimpleLayoutPanel({ picker, note, onOpenTemplates }: { picker: ReactNode; note: ReactNode; onOpenTemplates: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <>
+      <PanelHead>
+        {picker}
+        {note}
+      </PanelHead>
+      <PanelBody>
+        <section aria-labelledby="simple-layout-heading" className="flex flex-col items-start gap-2 px-3 py-3">
+          <h3 id="simple-layout-heading" className="m-0 text-xs font-bold tracking-wide text-muted uppercase">
+            {t('level.layout.heading')}
+          </h3>
+          <p className="m-0 text-[13px]">{t('level.layout.help')}</p>
+        </section>
+      </PanelBody>
+      <PanelFooter>
+        <Button variant="primary" size="lg" onClick={onOpenTemplates}>
+          {t('level.layout.choose')}
+        </Button>
       </PanelFooter>
     </>
   )

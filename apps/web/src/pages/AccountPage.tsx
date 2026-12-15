@@ -3,17 +3,20 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { useSession } from '../auth/useSession.ts'
 import { ImageLibrary } from '../components/ImageLibrary.tsx'
+import { LevelSwitch } from '../components/LevelSwitch.tsx'
 import { Avatar, Button, ErrorMessage, PageHeader, Panel } from '../components/ui.tsx'
 import { downloadMyData, OnlyAdmin, useDeleteAccount } from '../lib/account.ts'
+import { useEditorLevel } from '../lib/profile.ts'
 
 const pageClass = 'mx-auto flex max-w-[1200px] flex-col gap-5 px-5 pt-8 pb-10'
 
-/** /account: who you are signed in as, your images, downloading your data and deleting your account. */
+/** /account: who you are signed in as, the editor level, your images, downloading your data and deleting your account. */
 export function AccountPage() {
   const { t } = useTranslation()
   const session = useSession()
   const navigate = useNavigate()
   const remove = useDeleteAccount()
+  const editor = useEditorLevel()
   const [downloading, setDownloading] = useState(false)
   const [downloadFailed, setDownloadFailed] = useState(false)
   const [sure, setSure] = useState(false)
@@ -46,6 +49,19 @@ export function AccountPage() {
           </>
         }
       />
+
+      <Panel title={t('level.label')} titleId="account-editor" className="max-w-xl">
+        <div className="flex flex-col items-start gap-2.5 px-3.5 py-3">
+          <p className="m-0 text-[14px]">{t('level.accountHelp')}</p>
+          {editor.ready && <LevelSwitch level={editor.level} onLevel={editor.setLevel} />}
+          <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[13px]">
+            <dt className="font-semibold">{t('level.simple')}</dt>
+            <dd className="m-0 text-body">{t('level.simpleHelp')}</dd>
+            <dt className="font-semibold">{t('level.advanced')}</dt>
+            <dd className="m-0 text-body">{t('level.advancedHelp')}</dd>
+          </dl>
+        </div>
+      </Panel>
 
       <ImageLibrary
         scope={{ scope: 'personal' }}

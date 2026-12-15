@@ -109,9 +109,9 @@ export function GettingStartedPage() {
         <CourseRow mark={<StartMark />}>
           <p className="m-0 text-body">{t('help.start.intro')}</p>
         </CourseRow>
-        <Steps page="start" steps={['club', 'map', 'event', 'courses', 'print']} />
+        <Steps page="start" steps={['club', 'map', 'event', 'courses', 'level', 'print']} />
         <Tip>{t('help.start.printTip')}</Tip>
-        <Steps page="start" steps={['livelox']} start={6} links={{ livelox: <Link to="/help/livelox" /> }} />
+        <Steps page="start" steps={['livelox']} start={7} links={{ livelox: <Link to="/help/livelox" /> }} />
         <CourseRow mark={<FinishMark />} leg={false}>
           <p className="m-0 pt-2 text-[14px] text-muted">
             <Trans i18nKey="help.start.account" />

@@ -17,12 +17,17 @@ export const JOB_WAIT = 150_000
 /**
  * A confirmed user with a password, signed in from Node. The app only offers Google sign-in; password
  * sign-in exists on local Supabase only, so tests get a real session without a test-only login page.
+ * Test users use the Advanced editor (everything shown) unless `level` says Simple, as a new user has.
  */
-export async function createUser(name: string): Promise<TestUser> {
+export async function createUser(name: string, level: 'simple' | 'advanced' = 'advanced'): Promise<TestUser> {
   const email = `e2e-${randomUUID()}@example.com`
   const password = randomUUID()
   const created = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { full_name: name } })
   if (created.error) throw created.error
+  if (level === 'advanced') {
+    const set = await admin.from('profiles').update({ editor_level: 'advanced' }).eq('id', created.data.user.id)
+    if (set.error) throw set.error
+  }
   const client = createClient(supabase.url, supabase.publishableKey, { auth: { persistSession: false } })
   const signedIn = await client.auth.signInWithPassword({ email, password })
   if (signedIn.error) throw signedIn.error

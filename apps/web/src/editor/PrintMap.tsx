@@ -93,6 +93,11 @@ export type LayoutEditing = {
   /** The selected point of the selected white area. */
   selectedNode: number | null
   onSelectNode: (index: number | null) => void
+  /**
+   * The page's elements and white areas are shown but cannot be taken hold of (the Simple editor, which
+   * only applies templates); the description sheet still moves.
+   */
+  locked?: boolean
 }
 
 type Props = {
@@ -319,7 +324,7 @@ export function PrintMap(props: Props) {
     /** What a press at a ground point takes hold of in Layout mode: a handle of the selected element, or an element. */
     const layoutGrab = (point: Point): { id: string; handle: Handle | null; box: Bounds } | null => {
       const { props: p, page: pg } = latest.current
-      if (!p.layout) return null
+      if (!p.layout || p.layout.locked) return null
       const at = toPage(point)
       const only = p.layout.selected.length === 1 ? p.layout.selected[0] : undefined
       const selected = pg.elements.find(e => e.id === only)
@@ -342,7 +347,7 @@ export function PrintMap(props: Props) {
     /** A point or handle of the selected white area under the pointer (handles first: they lie on top). */
     const nodeGrab = (point: Point): { kind: 'node' | 'in' | 'out'; index: number } | null => {
       const area = selectedArea()
-      if (!area || area.locked) return null
+      if (!area || area.locked || latest.current.props.layout?.locked) return null
       const c = coords()
       for (const [index, n] of area.nodes.entries()) {
         if (n.out && near(c.fromArea(area.on, n.out), point)) return { kind: 'out', index }
@@ -415,7 +420,7 @@ export function PrintMap(props: Props) {
             return true
           }
           // A white area: selected, and dragged as a whole.
-          const hitArea = editing ? whiteAreaAt(latest.current.page.whiteAreas, toPage(point)) : null
+          const hitArea = editing && !editing.locked ? whiteAreaAt(latest.current.page.whiteAreas, toPage(point)) : null
           if (editing && hitArea) {
             editing.onSelect(hitArea.id, shift)
             editing.onSelectNode(null)
@@ -553,7 +558,8 @@ export function PrintMap(props: Props) {
         return
       }
       const hit = layoutGrab(point)
-      const onArea = latest.current.props.layout && whiteAreaAt(latest.current.page.whiteAreas, toPage(point))
+      const editing = latest.current.props.layout
+      const onArea = editing && !editing.locked && whiteAreaAt(latest.current.page.whiteAreas, toPage(point))
       element.style.cursor = hit ? (hit.handle ? CURSORS[hit.handle] : 'move') : onArea || grabbed(point) ? 'move' : ''
     })
     return () => {

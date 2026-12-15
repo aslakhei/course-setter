@@ -44,10 +44,14 @@ type Props = {
   /** The name of the page Print shows (the course, or all controls), or null when there is nothing to print. */
   printName: string | null
   onPrint: () => void
+  /** Stops made in the Advanced editor, shown but not selectable or changeable here (Simple). */
+  isLocked: (id: string) => boolean
+  /** What the Simple editor shows of Advanced content, under the picker. */
+  note?: ReactNode
 }
 
 /** Courses mode's panel: the course's length, its controls, descriptions and settings, and Print. */
-export function CoursePanel({ state, eventName, picker, onCourse, onSelect, onEdit, printName, onPrint }: Props) {
+export function CoursePanel({ state, eventName, picker, onCourse, onSelect, onEdit, printName, onPrint, isLocked, note }: Props) {
   const { t } = useTranslation()
   const doc = state.history.present
   const course = state.courseId === ALL_CONTROLS ? null : (doc.courses.find(c => c.id === state.courseId) ?? null)
@@ -73,6 +77,7 @@ export function CoursePanel({ state, eventName, picker, onCourse, onSelect, onEd
             </span>
           </span>
         )}
+        {note}
       </PanelHead>
 
       {course ? (
@@ -83,7 +88,7 @@ export function CoursePanel({ state, eventName, picker, onCourse, onSelect, onEd
           onChange={setTab}
         >
           {tab === 'controls' ? (
-            <StopList doc={doc} course={course} selected={state.selected} onSelect={onSelect} onEdit={onEdit} />
+            <StopList doc={doc} course={course} selected={state.selected} onSelect={onSelect} onEdit={onEdit} isLocked={isLocked} />
           ) : tab === 'descriptions' ? (
             <DescriptionsTab doc={doc} course={course} title={eventName} selected={state.selected} onSelect={onSelect} onEdit={onEdit} />
           ) : (
@@ -93,7 +98,7 @@ export function CoursePanel({ state, eventName, picker, onCourse, onSelect, onEd
         </PanelTabs>
       ) : (
         <PanelBody>
-          <PoolList doc={doc} selected={state.selected} onSelect={onSelect} />
+          <PoolList doc={doc} selected={state.selected} onSelect={onSelect} isLocked={isLocked} />
           {selection}
         </PanelBody>
       )}
@@ -117,12 +122,14 @@ function StopList({
   selected,
   onSelect,
   onEdit,
+  isLocked,
 }: {
   doc: EventDoc
   course: Course
   selected: string | null
   onSelect: (id: string) => void
   onEdit: (doc: EventDoc) => void
+  isLocked: (id: string) => boolean
 }) {
   const { t } = useTranslation()
   const stops = courseStops(doc, course)
@@ -142,12 +149,19 @@ function StopList({
         const name = stopName(control, t)
         const isSelected = selected === stop.controlId
         const taped = control.route ? Math.round(routeLength(doc, control.id)) : null
+        const locked = isLocked(control.id)
         return (
           <li
             key={`${stop.controlId}-${visit[i]}`}
             className={`group flex items-center gap-1.5 px-3 py-1 ${i > 0 ? 'border-t border-line-soft' : ''} ${isSelected ? 'bg-select' : ''}`}
           >
-            <button type="button" onClick={() => onSelect(stop.controlId)} className="flex grow items-center gap-2 py-0.5 text-left">
+            <button
+              type="button"
+              disabled={locked}
+              title={locked ? t('level.locked') : undefined}
+              onClick={() => onSelect(stop.controlId)}
+              className="flex grow items-center gap-2 py-0.5 text-left"
+            >
               <span className={`w-7 ${stop.number ? 'font-semibold' : 'text-muted'}`}>{stop.number ?? ''}</span>
               <span className={`grow ${isSelected ? 'font-semibold' : ''}`}>
                 {name}
@@ -157,25 +171,29 @@ function StopList({
               </span>
               {i > 0 && <span className="text-muted">{Math.round(legs[i - 1] ?? 0)} m</span>}
             </button>
-            <span className="flex opacity-60 group-hover:opacity-100">
-              <IconButton
-                label={t('editor.moveUp', { name })}
-                disabled={i === 0}
-                onClick={() => onEdit(moveCourseControl(doc, course.id, i, i - 1))}
-              >
-                ↑
-              </IconButton>
-              <IconButton
-                label={t('editor.moveDown', { name })}
-                disabled={i === stops.length - 1}
-                onClick={() => onEdit(moveCourseControl(doc, course.id, i, i + 1))}
-              >
-                ↓
-              </IconButton>
-              <IconButton label={t('editor.removeStop', { name })} onClick={() => onEdit(removeCourseControl(doc, course.id, i))}>
-                ×
-              </IconButton>
-            </span>
+            {locked ? (
+              <LockMark />
+            ) : (
+              <span className="flex opacity-60 group-hover:opacity-100">
+                <IconButton
+                  label={t('editor.moveUp', { name })}
+                  disabled={i === 0}
+                  onClick={() => onEdit(moveCourseControl(doc, course.id, i, i - 1))}
+                >
+                  ↑
+                </IconButton>
+                <IconButton
+                  label={t('editor.moveDown', { name })}
+                  disabled={i === stops.length - 1}
+                  onClick={() => onEdit(moveCourseControl(doc, course.id, i, i + 1))}
+                >
+                  ↓
+                </IconButton>
+                <IconButton label={t('editor.removeStop', { name })} onClick={() => onEdit(removeCourseControl(doc, course.id, i))}>
+                  ×
+                </IconButton>
+              </span>
+            )}
           </li>
         )
       })}
@@ -198,7 +216,39 @@ function IconButton({ label, onClick, disabled, children }: { label: string; onC
   )
 }
 
-function PoolList({ doc, selected, onSelect }: { doc: EventDoc; selected: string | null; onSelect: (id: string) => void }) {
+/** A stop made in the Advanced editor: shown, but not changed in the Simple one. */
+function LockMark() {
+  const { t } = useTranslation()
+  return (
+    <span title={t('level.locked')} className="flex h-6 w-[72px] items-center justify-end pr-1.5 text-muted">
+      <svg
+        width="13"
+        height="13"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        role="img"
+        aria-label={t('level.locked')}
+      >
+        <rect x="5" y="11" width="14" height="10" rx="2" />
+        <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+      </svg>
+    </span>
+  )
+}
+
+function PoolList({
+  doc,
+  selected,
+  onSelect,
+  isLocked,
+}: {
+  doc: EventDoc
+  selected: string | null
+  onSelect: (id: string) => void
+  isLocked: (id: string) => boolean
+}) {
   const { t } = useTranslation()
   if (doc.controls.length === 0) return <p className="m-0 px-3 py-3 text-[13px] text-muted">{t('editor.emptyPool')}</p>
   const order = { mapIssue: 0, start: 1, control: 2, crossingPoint: 3, markedRoute: 4, finish: 5 } as const
@@ -207,7 +257,13 @@ function PoolList({ doc, selected, onSelect }: { doc: EventDoc; selected: string
     <ul className="m-0 list-none p-0 py-1 text-[13px]">
       {sorted.map((control, i) => (
         <li key={control.id} className={`${i > 0 ? 'border-t border-line-soft' : ''} ${selected === control.id ? 'bg-select' : ''}`}>
-          <button type="button" onClick={() => onSelect(control.id)} className="flex w-full items-center gap-2 px-3 py-1.5 text-left">
+          <button
+            type="button"
+            disabled={isLocked(control.id)}
+            title={isLocked(control.id) ? t('level.locked') : undefined}
+            onClick={() => onSelect(control.id)}
+            className="flex w-full items-center gap-2 px-3 py-1.5 text-left"
+          >
             <span className="grow">{stopName(control, t)}</span>
             <span className="text-xs text-muted">
               {coursesUsing(doc, control.id)

@@ -568,7 +568,7 @@
       "intro": "Livelox shows the routes runners took, from their GPS watches or phones, on the map, so you can compare route choices after the training. Adding an event is free; you need a Livelox account.",
       "download": {
         "title": "Download the course data",
-        "body": "Open the event, choose <strong>Print</strong>, then the <strong>Output</strong> tab, and <strong>Download IOF XML</strong> under Course data. The file holds every course with its controls."
+        "body": "Open the event in the <strong>Advanced</strong> editor, choose <strong>Print</strong>, then the <strong>Output</strong> tab, and <strong>Download IOF XML</strong> under Course data. The file holds every course with its controls."
       },
       "event": {
         "title": "Create the event in Livelox",
@@ -606,7 +606,7 @@
       },
       "courses": {
         "title": "Set the courses",
-        "body": "Choose <strong>New course</strong>, then <strong>Start</strong>, <strong>Control</strong> or <strong>Finish</strong> in the tool bar and click on the map. Controls are shared between courses: click a control that is already there to use it in this course too. Drag to move things; Ctrl+Z undoes. Fill in the control descriptions on the <strong>Descriptions</strong> tab, and add crossing points, marked routes and out-of-bounds areas from the tool bar. The print scale and the description size are chosen when printing. Everything is saved as you go."
+        "body": "Choose <strong>New course</strong>, then <strong>Start</strong>, <strong>Control</strong> or <strong>Finish</strong> in the tool bar and click on the map. Controls are shared between courses: click a control that is already there to use it in this course too. Drag to move things; Ctrl+Z undoes. Fill in the control descriptions on the <strong>Descriptions</strong> tab, and, in the Advanced editor, add crossing points, marked routes and out-of-bounds areas from the tool bar. The print scale and the description size are chosen when printing. Everything is saved as you go."
       },
       "print": {
         "title": "Print",
@@ -615,9 +615,13 @@
       "printTip": "Print the PDF at actual size (100 %). “Fit to page” or “shrink to fit” in the print dialog makes the map smaller, and then the scale is wrong.",
       "livelox": {
         "title": "Show the routes in Livelox",
-        "body": "In <strong>Print</strong>, under <strong>Output</strong>, download the course data as IOF XML and upload it to Livelox. See <livelox>how to put a training on Livelox</livelox>."
+        "body": "In the Advanced editor’s <strong>Print</strong>, under <strong>Output</strong>, download the course data as IOF XML and upload it to Livelox. See <livelox>how to put a training on Livelox</livelox>."
       },
-      "account": "You can download what is stored about you, or delete your account, on <strong>Your account</strong> in the menu under your picture."
+      "account": "You can download what is stored about you, or delete your account, on <strong>Your account</strong> in the menu under your picture.",
+      "level": {
+        "title": "Simple or Advanced",
+        "body": "The editor starts <strong>Simple</strong>: start, controls, finish, descriptions and printing with a ready-made layout. Switch to <strong>Advanced</strong> at the top of the editor, or on <strong>Your account</strong>, for special symbols, bends, page layouts of your own and course data for Livelox. Switching never deletes anything: what was made in Advanced stays on the map and in print."
+      }
     },
     "signIn": "Sign in",
     "back": "Back to Course setter"
@@ -957,5 +961,46 @@
     "system": "System",
     "light": "Light",
     "dark": "Dark"
+  },
+  "level": {
+    "label": "Editor",
+    "simple": "Simple",
+    "advanced": "Advanced",
+    "simpleHelp": "Start, controls, finish, descriptions, and printing with a ready-made page layout. Enough for most trainings.",
+    "advancedHelp": "Everything: crossing points, marked routes, out-of-bounds areas and other special symbols, bends in legs, page layouts of your own, print settings per course, and course data for Livelox.",
+    "accountHelp": "How much the course editor shows. You can switch at any time, also in the editor. Switching never deletes anything.",
+    "switchHelp": "Simple shows the basics; Advanced shows everything. Switching never deletes anything.",
+    "locked": "Made in the Advanced editor",
+    "note": {
+      "heading": "Made in Advanced",
+      "kept": "Shown and printed as they are. Switch to Advanced to change them.",
+      "switch": "Switch to Advanced",
+      "specials_one": "{{count}} special symbol",
+      "specials_other": "{{count}} special symbols",
+      "crossingPoints_one": "{{count}} crossing point",
+      "crossingPoints_other": "{{count}} crossing points",
+      "markedRoutes_one": "{{count}} marked route",
+      "markedRoutes_other": "{{count}} marked routes",
+      "mapIssues_one": "{{count}} map issue point",
+      "mapIssues_other": "{{count}} map issue points",
+      "bends_one": "{{count}} bend in a leg",
+      "bends_other": "{{count}} bends in legs",
+      "whiteAreas_one": "{{count}} white area",
+      "whiteAreas_other": "{{count}} white areas",
+      "ownPrint": "own print settings for {{courses}}",
+      "ownLayout": "own page layout for {{courses}}",
+      "cellSize": "another description size",
+      "numberOutline": "outlined control numbers"
+    },
+    "layout": {
+      "heading": "Page layout",
+      "help": "Choose a ready-made layout for the page: title, logo and club colours in a few clicks. Every course gets it.",
+      "choose": "Choose a layout",
+      "hint": "Choose a layout in the panel. Drag the description sheet to a free spot."
+    },
+    "hint": {
+      "select": "Drag a control or its number to move it; click to select. Arrow keys move the selection, Delete takes it out of {{course}}.",
+      "selectAll": "Drag a control to move it; click to select. Arrow keys move the selection, Delete removes it from the event."
+    }
   }
 }

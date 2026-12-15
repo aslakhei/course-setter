@@ -52,13 +52,14 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useSession } from '../auth/useSession.ts'
+import { LevelSwitch } from '../components/LevelSwitch.tsx'
 import { Button, ErrorMessage, Loading } from '../components/ui.tsx'
 import { CoursePanel, stopName } from '../editor/CoursePanel.tsx'
 import { onMap } from '../editor/courseLayer.ts'
 import { AccessDialog, ConflictDialog, MoveDialog } from '../editor/Dialogs.tsx'
 import { EditorMap, type Hover } from '../editor/EditorMap.tsx'
-import { CoursePicker, EditorPanel, type Mode, modeOf } from '../editor/EditorPanel.tsx'
-import { LayoutBar, LayoutPanel, type LayoutTab, MAP_LAYER } from '../editor/LayoutPanel.tsx'
+import { AdvancedNote, CoursePicker, EditorPanel, type Mode, modeOf } from '../editor/EditorPanel.tsx'
+import { LayoutBar, LayoutPanel, type LayoutTab, MAP_LAYER, SimpleLayoutBar, SimpleLayoutPanel } from '../editor/LayoutPanel.tsx'
 import { LayoutProperties } from '../editor/LayoutProperties.tsx'
 import {
   type AppliesTo,
@@ -73,6 +74,7 @@ import {
   shownElement,
   whiteAreaOf,
 } from '../editor/layout.ts'
+import { advancedContent, allowedSelection, bendsLocked, isLocked, toolAllowed } from '../editor/level.ts'
 import type { MapView, ViewRequest } from '../editor/mapView.ts'
 import { type LayoutEditing, PrintMap } from '../editor/PrintMap.tsx'
 import { PrintBar, PrintPanel } from '../editor/PrintView.tsx'
@@ -102,6 +104,7 @@ import { aspectOf, fetchAssets, useCopyToEvent, useLibrary } from '../lib/assets
 import { type EventDetail, eventKeys, fetchEvent, moveEvent, SaveConflict, saveAsCopy, useEvent } from '../lib/events.ts'
 import { formatScale } from '../lib/format.ts'
 import { type MapVersionDetail, useMaps, useMapVersion, useTilesUrl, useVersionLinks } from '../lib/maps.ts'
+import { type EditorLevel, useEditorLevel } from '../lib/profile.ts'
 import { useDeleteTemplate, useSaveTemplate, useTemplates } from '../lib/templates.ts'
 
 /** /clubs/:clubId/events/:eventId: the course editor (full window, below the app's top bar). */
@@ -112,6 +115,7 @@ export function EditorPage() {
   const version = useMapVersion(event.data?.mapVersionId)
   const tilesUrl = useTilesUrl(version.data?.tilesPath)
   const members = useMembers(clubId)
+  const level = useEditorLevel()
 
   if (event.isError || version.isError || tilesUrl.isError || members.isError) {
     return (
@@ -128,7 +132,7 @@ export function EditorPage() {
       </main>
     )
   }
-  if (!event.data || !version.data?.tiles || !tilesUrl.data || !members.data) return <Loading label={t('common.loading')} />
+  if (!event.data || !version.data?.tiles || !tilesUrl.data || !members.data || !level.ready) return <Loading label={t('common.loading')} />
   // A move to another map version starts the editor afresh on that version.
   return (
     <Editor
@@ -137,6 +141,8 @@ export function EditorPage() {
       version={version.data}
       tilesUrl={tilesUrl.data}
       members={members.data}
+      level={level.level}
+      onLevel={level.setLevel}
     />
   )
 }
@@ -146,11 +152,16 @@ function Editor({
   version,
   tilesUrl,
   members,
+  level,
+  onLevel,
 }: {
   event: EventDetail
   version: MapVersionDetail
   tilesUrl: string
   members: Member[]
+  /** Simple or Advanced: Simple hides what it does not offer and locks what was made in Advanced. */
+  level: EditorLevel
+  onLevel: (level: EditorLevel) => void
 }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -159,6 +170,22 @@ function Editor({
   const [state, dispatch] = useReducer(reducer, initialDoc, initialState)
   const doc = state.history.present
   const course = currentCourse(state)
+  const simple = level === 'simple'
+  const lockedId = useCallback((id: string) => isLocked(level, doc, id), [level, doc])
+  // In Simple: what was made in Advanced, listed under the picker in every mode.
+  const advanced = useMemo(() => (simple ? advancedContent(doc) : []), [simple, doc])
+  /** Switching to Simple lets go of a tool and a selection it does not offer. */
+  const switchLevel = (next: EditorLevel) => {
+    if (next === 'simple') {
+      if (!toolAllowed(next, state.tool)) dispatch({ type: 'tool', tool: 'select' })
+      const kept = allowedSelection(next, doc, state)
+      if (kept.selected !== state.selected || kept.bend !== state.bend) dispatch({ type: 'select', controlId: kept.selected })
+      setLayoutSelected([])
+      setPen(null)
+    }
+    onLevel(next)
+  }
+  const note = <AdvancedNote items={advanced} onAdvanced={() => switchLevel('advanced')} />
   const autosave = useAutosave(event.id, doc, event.revision)
   const [accessOpen, setAccessOpen] = useState(false)
   const [resolving, setResolving] = useState(false)
@@ -324,7 +351,9 @@ function Editor({
     setLayoutSelected(old => nextSelection(old, id, additive, MAP_LAYER))
     setLayoutNode(null)
   }, [])
-  const [appliesTo, setAppliesTo] = useState<AppliesTo>('all')
+  const [chosenAppliesTo, setAppliesTo] = useState<AppliesTo>('all')
+  // Simple has no "Changes apply to": every change goes to all courses.
+  const appliesTo: AppliesTo = simple ? 'all' : chosenAppliesTo
   /** A change to the shown course's page or size: for all courses, or this one only, as "Applies to" says. */
   const changeCoursePrint = (change: PrintChange) => {
     if (printCourse) edit(changePrint(doc, printCourse.id, event.name, change, appliesTo, mapCentre))
@@ -365,6 +394,7 @@ function Editor({
       setAreaNodes: (id, nodes) => updateWhiteArea(doc, printCourse.id, printSettings, id, a => ({ ...a, nodes })),
       selectedNode: layoutNode,
       onSelectNode: setLayoutNode,
+      locked: simple,
       aspectOf: id => {
         const placed = shownPage?.elements.find(e => e.id === id)
         if (placed?.kind !== 'image') return undefined
@@ -372,7 +402,7 @@ function Editor({
         return (b.maxX - b.minX) / (b.maxY - b.minY)
       },
     }
-  }, [layoutMode, printCourse, printSettings, layoutSelected, selectLayout, doc, appliesTo, shownPage, pen, finishPen, layoutNode])
+  }, [layoutMode, printCourse, printSettings, layoutSelected, selectLayout, doc, appliesTo, shownPage, pen, finishPen, layoutNode, simple])
   // Switching mode keeps the course, the selection and the map view. Print and Layout stop any tool, and
   // show the first course when there are no controls for an all-controls page.
   const setMode = (next: Mode) => {
@@ -386,7 +416,8 @@ function Editor({
   const runCommand = useRef<(command: Command) => void>(() => {})
   runCommand.current = command => {
     if (command.kind === 'tool') dispatch({ type: 'tool', tool: command.tool })
-    else if (command.kind === 'lastTool') dispatch({ type: 'tool', tool: lastTool.current })
+    else if (command.kind === 'lastTool')
+      dispatch({ type: 'tool', tool: toolAllowed(level, lastTool.current) ? lastTool.current : 'control' })
     else if (command.kind === 'mode') {
       // Print and Layout need a page, as the mode switch does.
       if (command.mode !== shownMode && (command.mode === 'courses' || printCourse)) setMode(command.mode)
@@ -395,7 +426,7 @@ function Editor({
   }
   /** Ctrl+click on a control: out of the shown course (if it is in it). */
   const removeFromCourse = (controlId: string) => {
-    if (!course) return
+    if (!course || lockedId(controlId)) return
     const index = course.controls.lastIndexOf(controlId)
     if (index >= 0) edit(removeCourseControl(doc, course.id, index))
   }
@@ -450,7 +481,7 @@ function Editor({
         (target instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit'].includes(target.type))
       if (typing || target.closest('[role="dialog"]')) return
       // The shortcuts' commands (tools, modes, zoom, the list); a drop-down keeps its letters for choosing.
-      const command = target instanceof HTMLSelectElement ? null : commandFor(e, shownMode)
+      const command = target instanceof HTMLSelectElement ? null : commandFor(e, shownMode, level)
       if (command) {
         e.preventDefault()
         runCommand.current(command)
@@ -622,6 +653,7 @@ function Editor({
     pen,
     finishPen,
     layoutNode,
+    level,
   ])
 
   const takeTheirs = async () => {
@@ -651,6 +683,8 @@ function Editor({
     if (tool === 'select') {
       if (state.bend) return t('editor.hint.selectBend')
       if (selectedShape && selectedShape.geometry !== 'point') return t('editor.hint.selectSpecial')
+      // Simple: symbols and bends are not moved there.
+      if (simple) return course ? t('level.hint.select', { course: course.name }) : t('level.hint.selectAll')
       return course ? t('editor.hint.select', { course: course.name }) : t('editor.hint.selectAll')
     }
     if (tool === 'optionalCrossing') return t('editor.hint.optionalCrossing')
@@ -711,6 +745,7 @@ function Editor({
             ))}
           <span className="grow" />
           <SaveState status={autosave.status} savedAt={autosave.savedAt} />
+          <LevelSwitch level={level} onLevel={switchLevel} />
           <Button
             aria-label={t('shortcuts.open')}
             title={withKeys(t('shortcuts.open'), 'help')}
@@ -721,7 +756,9 @@ function Editor({
           </Button>
           <Button onClick={() => setAccessOpen(true)}>{t('editor.invite')}</Button>
         </div>
-        {layoutMode ? (
+        {layoutMode && simple ? (
+          <SimpleLayoutBar undo={undo} />
+        ) : layoutMode ? (
           <LayoutBar
             doc={doc}
             course={printCourse}
@@ -768,6 +805,7 @@ function Editor({
         ) : (
           <Toolbar
             standard={doc.standard}
+            simple={simple}
             tool={state.tool}
             onTool={tool => dispatch({ type: 'tool', tool })}
             canUndo={state.history.past.length > 0}
@@ -824,11 +862,15 @@ function Editor({
               view={mapView}
               viewRequest={viewRequest}
               onRemoveFromCourse={removeFromCourse}
+              isLocked={lockedId}
+              bendsLocked={bendsLocked(level)}
             />
           )}
         </main>
         <EditorPanel mode={shownMode} onMode={setMode} canPrint={printCourse !== null}>
-          {layoutMode && shownPage ? (
+          {layoutMode && shownPage && simple ? (
+            <SimpleLayoutPanel picker={picker} note={note} onOpenTemplates={() => setTemplatesOpen(true)} />
+          ) : layoutMode && shownPage ? (
             <LayoutPanel
               doc={doc}
               course={printCourse}
@@ -885,6 +927,8 @@ function Editor({
               onDescriptions={show => setPrint(printCourse, showDescriptions(doc, printCourse, event.name, printSettings, show))}
               numberOutline={doc.numberOutline === true}
               onNumberOutline={on => edit(setNumberOutline(doc, on))}
+              simple={simple}
+              note={note}
             />
           ) : (
             <CoursePanel
@@ -892,8 +936,10 @@ function Editor({
               eventName={event.name}
               picker={picker}
               onCourse={courseId => dispatch({ type: 'course', courseId })}
-              onSelect={controlId => dispatch({ type: 'select', controlId })}
+              onSelect={controlId => (controlId === null || !lockedId(controlId)) && dispatch({ type: 'select', controlId })}
               onEdit={edit}
+              isLocked={lockedId}
+              note={note}
               printName={printCourse ? (printCourse.id === ALL_CONTROLS ? t('editor.allControlsPage') : printCourse.name) : null}
               onPrint={() => setMode('print')}
             />
@@ -945,9 +991,10 @@ function Editor({
           saveFailed={saveTemplate.isError}
           onDelete={tpl => deleteTemplate.mutate(tpl.id)}
           onClose={() => setTemplatesOpen(false)}
+          simple={simple}
         />
       )}
-      {shortcutsOpen && <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />}
+      {shortcutsOpen && <ShortcutsDialog level={level} onClose={() => setShortcutsOpen(false)} />}
       {accessOpen && <AccessDialog event={event} clubMembers={members} onClose={() => setAccessOpen(false)} />}
     </div>
   )

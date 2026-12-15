@@ -121,6 +121,13 @@ type Props = {
   viewRequest: ViewRequest | null
   /** Ctrl+click on a control: take it out of the shown course. */
   onRemoveFromCourse: (controlId: string) => void
+  /**
+   * Controls and special symbols that are drawn but cannot be taken hold of (the Simple editor's
+   * Advanced content): a press on one pans, as on empty map.
+   */
+  isLocked: (id: string) => boolean
+  /** Bend points are drawn but cannot be selected, moved or removed. */
+  bendsLocked: boolean
 }
 
 const crosshairStyles = [
@@ -227,7 +234,7 @@ export function EditorMap(props: Props) {
       // A marked route is hit along its line, more narrowly than a symbol.
       const lineReach = PICK_PX * resolution()
       const near = d.controls
-        .filter(control => !kind || control.kind === kind)
+        .filter(control => (!kind || control.kind === kind) && !latest.current.isLocked(control.id))
         .map(control => ({
           id: control.id,
           distance: control.route
@@ -246,19 +253,20 @@ export function EditorMap(props: Props) {
       const { doc: d, course: c, mapScale: m } = latest.current
       const scale = c?.printScale ?? m
       const slack = (PICK_PX * resolution() * 1000) / scale
-      return numberAt(c ? courseDrawing(d, c) : allControlsDrawing(d, m), toPaperMm(coordinate, scale), slack)
+      const number = numberAt(c ? courseDrawing(d, c) : allControlsDrawing(d, m), toPaperMm(coordinate, scale), slack)
+      return number && !latest.current.isLocked(number.id) ? number : null
     }
     /** A special symbol shown on the course (or any, in the all-controls view) under the pointer. */
     const hitSpecial = (coordinate: Point): string | null => {
       const { doc: d, course: c, mapScale: m } = latest.current
       const metresPerMm = (c?.printScale ?? m) / 1000
-      const shownHere = d.specials.filter(s => specialShownOn(s, c?.id ?? null))
+      const shownHere = d.specials.filter(s => specialShownOn(s, c?.id ?? null) && !latest.current.isLocked(s.id))
       return specialAt(shownHere, coordinate, PICK_PX * resolution() + 0.5 * metresPerMm, 2.5 * metresPerMm + PICK_PX * resolution())
     }
     /** A bend point on one of the course's legs under the pointer. */
     const hitBend = (coordinate: Point): BendRef | null => {
       const c = latest.current.course
-      if (!c) return null
+      if (!c || latest.current.bendsLocked) return null
       for (const [key, points] of Object.entries(c.bends)) {
         if (!c.controls.some((id, i) => legKey(id, c.controls[i + 1] ?? '') === key)) continue
         const index = points.findIndex(p => Math.hypot(p[0] - coordinate[0], p[1] - coordinate[1]) <= PICK_PX * 1.5 * resolution())
