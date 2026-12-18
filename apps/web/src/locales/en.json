@@ -905,33 +905,41 @@
     "copied": "The template is copied into the event: changing it later does not change this event.",
     "use": "Use this template",
     "universalTemplates": {
-      "plain": {
-        "name": "Plain",
-        "description": "Title, scale and credits. Nothing else."
+      "summit": {
+        "name": "Summit",
+        "description": "A tall band in the club colour: event and course on the left, scale and contour as large on the right, the logo on a white card. Sponsors along the foot when the club has them."
       },
-      "header": {
-        "name": "Header band",
-        "description": "A band in the club colour with title, course, date and logo."
+      "rail": {
+        "name": "Side rail",
+        "description": "A rail down the left side carries the logo, event, course, scale and contour, so the whole map stays clear."
       },
-      "frame": {
-        "name": "Frame",
-        "description": "A rounded frame in the club colour, the map name in a corner, the logo opposite."
+      "mat": {
+        "name": "Mat",
+        "description": "A broad frame in the club colour with rounded corners, like a picture mount, with a tab for the texts and the logo on the frame."
       },
-      "training": {
-        "name": "Training",
-        "description": "As much map as possible: course and date in small white boxes."
+      "card": {
+        "name": "Card",
+        "description": "The map fills the page; a white card in the corner holds the logo, event, scale and contour, with a bar in the club colours."
       },
-      "competition": {
-        "name": "Competition",
-        "description": "Header band, a frame and a row of sponsors, for club races."
+      "brackets": {
+        "name": "Brackets",
+        "description": "A fine line round the map with heavy corner brackets in the club colours, like a viewfinder."
       },
-      "stripes": {
-        "name": "Stripes",
-        "description": "A frame of stripes round the map, one for each club colour."
+      "ribbons": {
+        "name": "Ribbons",
+        "description": "Bands in the club colours round the map with white gaps; the texts and the logo sit in breaks in the bands."
       },
-      "ribbon": {
-        "name": "Ribbon",
-        "description": "A header band with stripes in the other club colours, and the stripes again at the foot."
+      "offset": {
+        "name": "Offset",
+        "description": "A heavy line round the map, with the other club colours as copies shifted down and right, like a print out of register."
+      },
+      "hairline": {
+        "name": "Hairline",
+        "description": "For anyone: a hairline round the map, the texts above it, the logo in the corner. Sponsors along the foot when the club has them."
+      },
+      "round-line": {
+        "name": "Round line",
+        "description": "For anyone: a bold black line with round corners, with breaks for the title, the scale and the logo."
       }
     },
     "tabs": {

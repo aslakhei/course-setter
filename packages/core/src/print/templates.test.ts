@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { addControl, addCourse, insertCourseControl, setPrintSettings } from '../course/commands.ts'
+import { addControl, addCourse, insertCourseControl, setPrintSettings, updateCourse } from '../course/commands.ts'
 import { courseById, type EventDoc, emptyDoc, eventDocSchema, type PrintSettings } from '../course/doc.ts'
+import { type Bounds, primitivesBounds } from '../render/primitives.ts'
+import type { PlacedElement } from './compose.ts'
 import { detachLayout, setElementOverride, setMapAreaBands, setMapAreaRadius, setMapAreaStroke } from './edit.ts'
 import type { PageElementSpec, PrintLayout } from './elements.ts'
 import { printPage } from './layout.ts'
@@ -121,28 +123,117 @@ describe('resolving a template', () => {
     expect(colours(BRANDING)).toEqual(['#1f5a3a', '#d9b44a', '#d9b44a'])
     expect(colours({ ...BRANDING, colour3: '#333333' })).toEqual(['#1f5a3a', '#d9b44a', '#333333'])
   })
+})
 
-  it('makes the stripes and ribbon templates for as many colours as the club has', () => {
-    const stripes = UNIVERSAL_TEMPLATES.find(t => t.id === 'stripes')
-    const ribbon = UNIVERSAL_TEMPLATES.find(t => t.id === 'ribbon')
-    if (!stripes || !ribbon) throw new Error('missing template')
-    const clubs: Branding[] = [
-      { ...NO_BRANDING, colour: '#111111' },
-      { ...NO_BRANDING, colour: '#111111', colour2: '#222222' },
-      { ...NO_BRANDING, colour: '#111111', colour2: '#222222', colour3: '#333333' },
-    ]
-    expect(clubs.map(b => resolveTemplate(universalLayout(stripes, b), b, counter()).mapArea?.bands?.map(band => band.color))).toEqual([
-      ['#111111'],
-      ['#111111', '#222222'],
-      ['#111111', '#222222', '#333333'],
+describe('the universal templates', () => {
+  const clubs: Branding[] = [
+    { logo: 'logo', colour: '#1f5a3a', colour2: null, colour3: null, sponsors: [] },
+    { logo: 'logo', colour: '#17306a', colour2: '#f0b323', colour3: null, sponsors: [] },
+    { logo: 'logo', colour: '#b3122e', colour2: '#1b2a4a', colour3: '#4fa3d9', sponsors: ['s1', 's2', 's3'] },
+  ]
+  const resolved = (t: (typeof UNIVERSAL_TEMPLATES)[number], b: Branding) => resolveTemplate(universalLayout(t, b), b, counter())
+  const context = { eventDate: '2026-12-18', map: { name: 'Nordåsen', contour: 5, mapper: 'Ola', year: 2024 } }
+  const papers = [
+    ['A4', 'portrait'],
+    ['A4', 'landscape'],
+    ['A3', 'portrait'],
+    ['A3', 'landscape'],
+  ] as const
+  /** The page of course A with the template, for an event with a long-ish name and a climb. */
+  const pageWith = (layout: PrintLayout, paper: 'A4' | 'A3', orientation: 'portrait' | 'landscape') => {
+    let doc = updateCourse(event(), 'A', { name: 'H21 Elite', climb: 210 })
+    doc = { ...doc, printLayout: layout }
+    return printPage(doc, courseById(doc, 'A'), 'Autumn cup, round 3', { ...settings, paper, orientation }, context)
+  }
+  const inkOf = (e: PlacedElement) => primitivesBounds(e.primitives.filter(p => p.type === 'textLine'))
+  const apart = (a: Bounds, b: Bounds) => a.maxX <= b.minX || b.maxX <= a.minX || a.maxY <= b.minY || b.maxY <= a.minY
+
+  it('are the nine picked, those in club colours using every colour the club has', () => {
+    expect(UNIVERSAL_TEMPLATES.map(t => t.id)).toEqual([
+      'summit',
+      'rail',
+      'mat',
+      'card',
+      'brackets',
+      'ribbons',
+      'offset',
+      'hairline',
+      'round-line',
     ])
-    const fills = (b: Branding) =>
-      resolveTemplate(universalLayout(ribbon, b), b, counter()).elements.flatMap(e => (e.kind === 'shape' ? [e.fill?.color] : []))
-    expect(clubs.map(fills)).toEqual([
-      ['#111111', '#111111'],
-      ['#111111', '#222222', '#111111', '#222222'],
-      ['#111111', '#222222', '#333333', '#111111', '#222222', '#333333'],
-    ])
+    for (const t of UNIVERSAL_TEMPLATES.filter(t => t.club))
+      for (const b of clubs) {
+        const json = JSON.stringify(resolved(t, b))
+        for (const colour of clubColours(b)) expect(json, `${t.id} ${colour}`).toContain(colour)
+      }
+  })
+
+  it('have no scale bar, and print the scale large by the title', () => {
+    for (const t of UNIVERSAL_TEMPLATES)
+      for (const b of clubs) {
+        const layout = resolved(t, b)
+        expect(
+          layout.elements.some(e => e.kind === 'scaleBar'),
+          t.id,
+        ).toBe(false)
+        const texts = layout.elements.filter(e => e.kind === 'text')
+        const title = texts.find(e => e.text.includes('{event}'))
+        const scale = texts.find(e => e.text.includes('{scale}'))
+        expect(
+          texts.some(e => e.text.includes('{contour}')),
+          t.id,
+        ).toBe(true)
+        expect(scale?.sizePt ?? 0, t.id).toBeGreaterThanOrEqual(18)
+        expect(scale?.sizePt ?? 0, t.id).toBeGreaterThanOrEqual(0.8 * (title?.sizePt ?? 100))
+        // By the title on every paper: in the same row, or under it in the same column.
+        for (const [paper, orientation] of papers) {
+          const page = pageWith(layout, paper, orientation)
+          const [a, c] = [page.elements.find(e => e.id === title?.id), page.elements.find(e => e.id === scale?.id)]
+          if (!a || !c) throw new Error(`${t.id}: no title or scale`)
+          const row = a.box.minY < c.box.maxY && c.box.minY < a.box.maxY
+          const column = a.box.minX < c.box.maxX && c.box.minX < a.box.maxX && a.box.minY - c.box.maxY <= 45
+          expect(row || column, `${t.id} ${paper} ${orientation}`).toBe(true)
+        }
+      }
+  })
+
+  it('give the logo a box at least 20 mm on its long side', () => {
+    for (const t of UNIVERSAL_TEMPLATES) {
+      const logos = universalLayout(t, clubs[0] as Branding).elements.filter(e => e.kind === 'image' && e.asset === TOKENS.logo)
+      expect(logos, t.id).toHaveLength(1)
+      for (const l of logos) expect(Math.max(...l.size), t.id).toBeGreaterThanOrEqual(20)
+    }
+  })
+
+  it('keep texts and the logo apart and on the page, on A4 and A3 either way round', () => {
+    for (const t of UNIVERSAL_TEMPLATES)
+      for (const b of clubs)
+        for (const [paper, orientation] of papers) {
+          const page = pageWith(resolved(t, b), paper, orientation)
+          const where = `${t.id}, ${clubColours(b).length} colours, ${paper} ${orientation}`
+          const boxes = page.elements.flatMap(e => {
+            const box = e.kind === 'text' ? inkOf(e) : e.kind === 'image' ? e.box : null
+            return box ? [{ id: e.id, box }] : []
+          })
+          for (const { id, box } of boxes) {
+            expect(box.minX, `${where}: ${id}`).toBeGreaterThanOrEqual(0)
+            expect(box.minY, `${where}: ${id}`).toBeGreaterThanOrEqual(0)
+            expect(box.maxX, `${where}: ${id}`).toBeLessThanOrEqual(page.size[0])
+            expect(box.maxY, `${where}: ${id}`).toBeLessThanOrEqual(page.size[1])
+          }
+          boxes.forEach((a, i) => {
+            for (const z of boxes.slice(i + 1)) expect(apart(a.box, z.box), `${where}: ${a.id} and ${z.id}`).toBe(true)
+          })
+        }
+  })
+
+  it('show sponsors along the foot only when the club has them', () => {
+    for (const id of ['summit', 'hairline'] as const) {
+      const t = UNIVERSAL_TEMPLATES.find(u => u.id === id) as (typeof UNIVERSAL_TEMPLATES)[number]
+      const [without, withSponsors] = [clubs[0], clubs[2]].map(b => pageWith(resolved(t, b as Branding), 'A4', 'landscape'))
+      expect(without?.elements.filter(e => e.kind === 'image')).toHaveLength(1)
+      expect(withSponsors?.elements.filter(e => e.kind === 'image')).toHaveLength(4)
+      expect(withSponsors?.mapArea.minY ?? 0).toBeGreaterThan((without?.mapArea.minY ?? 0) + 10)
+    }
   })
 })
 

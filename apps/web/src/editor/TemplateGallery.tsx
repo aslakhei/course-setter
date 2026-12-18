@@ -64,7 +64,7 @@ export function TemplateGallery({
 }) {
   const { t } = useTranslation()
   const [tab, setTab] = useState<Tab>('universal')
-  const [chosen, setChosen] = useState('universal:plain')
+  const [chosen, setChosen] = useState('universal:summit')
   const [to, setTo] = useState<'all' | 'course'>('all')
   const [keepSheets, setKeepSheets] = useState(true)
   const [name, setName] = useState('')
