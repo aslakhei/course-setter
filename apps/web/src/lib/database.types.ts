@@ -175,14 +175,14 @@ isOneToOne: false
                   ]
                 },"exports": {
                   Row: {
-                    "club_id": string,"course_ids": (string)[],"created_at": string,"error": string | null,"event_id": string,"expires_at": string,"file_name": string | null,"finished_at": string | null,"id": string,"path": string | null,"requested_by": string | null,"revision": number,"separate": boolean,"status": Database["public"]['Enums']["export_status"]
+                    "club_id": string,"course_ids": (string)[],"created_at": string,"error": string | null,"event_id": string | null,"expires_at": string,"file_name": string | null,"finished_at": string | null,"id": string,"library_course_id": string | null,"path": string | null,"requested_by": string | null,"revision": number | null,"separate": boolean,"status": Database["public"]['Enums']["export_status"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "club_id": string,"course_ids": (string)[],"created_at"?: string,"error"?: string | null,"event_id": string,"expires_at"?: string,"file_name"?: string | null,"finished_at"?: string | null,"id"?: string,"path"?: string | null,"requested_by"?: string | null,"revision": number,"separate"?: boolean,"status"?: Database["public"]['Enums']["export_status"]
+                    "club_id": string,"course_ids": (string)[],"created_at"?: string,"error"?: string | null,"event_id"?: string | null,"expires_at"?: string,"file_name"?: string | null,"finished_at"?: string | null,"id"?: string,"library_course_id"?: string | null,"path"?: string | null,"requested_by"?: string | null,"revision"?: number | null,"separate"?: boolean,"status"?: Database["public"]['Enums']["export_status"]
                   }
                   Update: {
-                    "club_id"?: string,"course_ids"?: (string)[],"created_at"?: string,"error"?: string | null,"event_id"?: string,"expires_at"?: string,"file_name"?: string | null,"finished_at"?: string | null,"id"?: string,"path"?: string | null,"requested_by"?: string | null,"revision"?: number,"separate"?: boolean,"status"?: Database["public"]['Enums']["export_status"]
+                    "club_id"?: string,"course_ids"?: (string)[],"created_at"?: string,"error"?: string | null,"event_id"?: string | null,"expires_at"?: string,"file_name"?: string | null,"finished_at"?: string | null,"id"?: string,"library_course_id"?: string | null,"path"?: string | null,"requested_by"?: string | null,"revision"?: number | null,"separate"?: boolean,"status"?: Database["public"]['Enums']["export_status"]
                   }
                   Relationships: [
                     {
@@ -196,6 +196,12 @@ isOneToOne: false
       columns: ["event_id"]
 isOneToOne: false
       referencedRelation: "events"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "exports_library_course_id_fkey"
+      columns: ["library_course_id"]
+isOneToOne: false
+      referencedRelation: "library_courses"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "exports_requested_by_fkey"
@@ -289,6 +295,102 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"library_comments": {
+                  Row: {
+                    "author_id": string,"body": string,"course_id": string,"created_at": string,"id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id": string,"body": string,"course_id": string,"created_at"?: string,"id"?: string
+                  }
+                  Update: {
+                    "author_id"?: string,"body"?: string,"course_id"?: string,"created_at"?: string,"id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "library_comments_author_id_fkey"
+      columns: ["author_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "library_comments_course_id_fkey"
+      columns: ["course_id"]
+isOneToOne: false
+      referencedRelation: "library_courses"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"library_courses": {
+                  Row: {
+                    "area": string,"asset_ids": (string)[],"climb_m": number | null,"club_id": string,"comment_count": number,"control_count": number,"description": string,"difficulty": string,"event_date": string | null,"id": string,"length_m": number,"map_version_id": string,"name": string,"published_at": string,"published_by": string | null,"rating_count": number,"rating_total": number,"setter_id": string | null,"snapshot": NonNullable<Json>,"source_course_id": string,"source_event_id": string | null,"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "area": string,"asset_ids"?: (string)[],"climb_m"?: number | null,"club_id": string,"comment_count"?: number,"control_count": number,"description"?: string,"difficulty": string,"event_date"?: string | null,"id"?: string,"length_m": number,"map_version_id": string,"name": string,"published_at"?: string,"published_by"?: string | null,"rating_count"?: number,"rating_total"?: number,"setter_id"?: string | null,"snapshot": NonNullable<Json>,"source_course_id": string,"source_event_id"?: string | null,"title": string,"updated_at"?: string
+                  }
+                  Update: {
+                    "area"?: string,"asset_ids"?: (string)[],"climb_m"?: number | null,"club_id"?: string,"comment_count"?: number,"control_count"?: number,"description"?: string,"difficulty"?: string,"event_date"?: string | null,"id"?: string,"length_m"?: number,"map_version_id"?: string,"name"?: string,"published_at"?: string,"published_by"?: string | null,"rating_count"?: number,"rating_total"?: number,"setter_id"?: string | null,"snapshot"?: NonNullable<Json>,"source_course_id"?: string,"source_event_id"?: string | null,"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "library_courses_club_id_fkey"
+      columns: ["club_id"]
+isOneToOne: false
+      referencedRelation: "clubs"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "library_courses_map_version_id_fkey"
+      columns: ["map_version_id"]
+isOneToOne: false
+      referencedRelation: "map_versions"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "library_courses_published_by_fkey"
+      columns: ["published_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "library_courses_setter_id_fkey"
+      columns: ["setter_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "library_courses_source_event_id_fkey"
+      columns: ["source_event_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"library_ratings": {
+                  Row: {
+                    "course_id": string,"rated_at": string,"stars": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "course_id": string,"rated_at"?: string,"stars": number,"user_id": string
+                  }
+                  Update: {
+                    "course_id"?: string,"rated_at"?: string,"stars"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "library_ratings_course_id_fkey"
+      columns: ["course_id"]
+isOneToOne: false
+      referencedRelation: "library_courses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "library_ratings_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"map_versions": {
                   Row: {
                     "club_id": string,"contour_interval": number | null,"created_at": string,"created_by": string | null,"deleted_at": string | null,"error_code": string | null,"error_message": string | null,"file_name": string,"frame": Json | null,"georef": Json | null,"id": string,"kind": Database["public"]['Enums']["map_kind"],"map_id": string,"map_year": number | null,"mapper": string | null,"ocad_version": string | null,"original_path": string,"paper_height_mm": number | null,"paper_width_mm": number | null,"previous_version_id": string | null,"processed_at": string | null,"scale": number | null,"status": Database["public"]['Enums']["map_version_status"],"tiles": Json | null,"tiles_path": string | null,"transform_from_previous": Json | null,"transform_method": string | null,"transform_rms_m": number | null,"version": number
@@ -370,6 +472,9 @@ isOneToOne: false
             "accept_invite":
 { Args: { "invite_token": string }; Returns: string
                            },
+"add_library_comment":
+{ Args: { "body": string,"entry": string }; Returns: string
+                           },
 "claim_job":
 { Args: { "lock_seconds"?: number,"worker": string }; Returns: {
               "attempts": number,
@@ -408,11 +513,20 @@ isOneToOne: false
 "delete_layout_asset":
 { Args: { "asset_id": string }; Returns: undefined
                            },
+"delete_library_comment":
+{ Args: { "comment_id": string }; Returns: undefined
+                           },
+"delete_library_course":
+{ Args: { "entry": string }; Returns: undefined
+                           },
 "delete_map_version":
 { Args: { "map_version_id": string }; Returns: undefined
                            },
 "delete_my_account":
 { Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"edit_library_course":
+{ Args: { "area": string,"description"?: string,"difficulty": string,"entry": string,"name": string }; Returns: undefined
                            },
 "event_layout_assets":
 { Args: { "event": string,"ids": (string)[] }; Returns: {
@@ -439,8 +553,20 @@ isOneToOne: false
 "my_data":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"publish_library_course":
+{ Args: { "area": string,"asset_ids"?: (string)[],"climb_m"?: number,"control_count"?: number,"course_id": string,"description"?: string,"difficulty": string,"event": string,"length_m"?: number,"name": string,"snapshot": Json }; Returns: string
+                           },
+"rate_library_course":
+{ Args: { "entry": string,"stars": number }; Returns: undefined
+                           },
+"republish_library_course":
+{ Args: { "asset_ids"?: (string)[],"climb_m"?: number,"control_count"?: number,"entry": string,"length_m": number,"snapshot": Json }; Returns: undefined
+                           },
 "request_export":
 { Args: { "course_ids": (string)[],"event": string,"separate"?: boolean }; Returns: string
+                           },
+"request_library_export":
+{ Args: { "entry": string }; Returns: string
                            },
 "save_event":
 { Args: { "doc": Json,"event": string,"expected_revision": number }; Returns: number
