@@ -33,14 +33,42 @@ const CODES: Record<string, ApiError['code']> = {
   invalid_invite: 'invalidInvite',
   too_many_exports: 'tooManyExports',
   too_many_images: 'tooManyImages',
+  version_in_use: 'versionInUse',
+  version_in_library: 'versionInLibrary',
+  already_published: 'alreadyPublished',
+  library_full: 'libraryFull',
+  snapshot_too_large: 'snapshotTooLarge',
+  too_many_comments: 'tooManyComments',
+  event_gone: 'eventGone',
+  no_event_access: 'noEventAccess',
+  course_gone: 'courseGone',
 }
+
+export type ApiErrorCode =
+  | 'lastAdmin'
+  | 'invalidInvite'
+  | 'tooManyExports'
+  | 'tooManyImages'
+  | 'versionInUse'
+  | 'versionInLibrary'
+  | 'alreadyPublished'
+  | 'libraryFull'
+  | 'snapshotTooLarge'
+  | 'tooManyComments'
+  | 'eventGone'
+  | 'noEventAccess'
+  | 'courseGone'
+  | 'unknown'
 
 /** An error the UI can explain: `code` picks the message, anything else shows as "something went wrong". */
 export class ApiError extends Error {
-  readonly code: 'lastAdmin' | 'invalidInvite' | 'tooManyExports' | 'tooManyImages' | 'unknown'
+  readonly code: ApiErrorCode
+  /** What the database adds to some errors (version_in_library: the courses, as a JSON list). */
+  readonly detail: string
   constructor(error: PostgrestError) {
     super(error.message)
     this.code = CODES[error.hint] ?? 'unknown'
+    this.detail = error.details ?? ''
   }
 }
 

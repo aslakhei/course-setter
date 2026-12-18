@@ -105,6 +105,7 @@ import { type Member, useClub, useMembers } from '../lib/api.ts'
 import { aspectOf, fetchAssets, useCopyToEvent, useLibrary } from '../lib/assets.ts'
 import { type EventDetail, eventKeys, fetchEvent, moveEvent, SaveConflict, saveAsCopy, useEvent } from '../lib/events.ts'
 import { formatScale } from '../lib/format.ts'
+import { librarySnapshot } from '../lib/library.ts'
 import { type MapVersionDetail, useMaps, useMapVersion, useTilesUrl, useVersionLinks } from '../lib/maps.ts'
 import { type EditorLevel, useEditorLevel } from '../lib/profile.ts'
 import { useDeleteTemplate, useSaveTemplate, useTemplates } from '../lib/templates.ts'
@@ -966,6 +967,15 @@ function Editor({
               onNumberOutline={on => edit(setNumberOutline(doc, on))}
               simple={simple}
               note={note}
+              library={{
+                clubId: event.clubId,
+                clubName: club.data?.name ?? '',
+                members,
+                userId,
+                // Sprint maps are drawn at 1:4000 or 1:5000.
+                area: mapScale <= 5000 ? 'sprint' : 'forest',
+                snapshotOf: courseId => librarySnapshot(doc, courseId, event.name, mapCentre),
+              }}
             />
           ) : (
             <CoursePanel

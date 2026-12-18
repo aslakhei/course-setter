@@ -19,13 +19,15 @@ import { type ReactNode, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Button, ErrorMessage, fieldClass } from '../components/ui.tsx'
-import { ApiError } from '../lib/api.ts'
+import { ApiError, type Member } from '../lib/api.ts'
 import { saveFile } from '../lib/download.ts'
 import { downloadUrl, type ExportSummary, isPending, useExports, useRequestExport } from '../lib/exports.ts'
 import { formatScale } from '../lib/format.ts'
+import { type Area, type LibrarySnapshot, usePublishedCourses } from '../lib/library.ts'
 import { formatKm } from './CoursePanel.tsx'
 import { PanelFooter, PanelHead, PanelSection, PanelTabs } from './EditorPanel.tsx'
 import type { AppliesTo } from './layout.ts'
+import { PublishDialog } from './PublishDialog.tsx'
 import { CELL_SIZES, formatPaper, PRINT_SCALES, parseScale } from './print.ts'
 import { ariaKeysOf, withKeys } from './shortcuts.ts'
 import { barButtonClass, Divider, MapBar } from './Toolbar.tsx'
@@ -233,6 +235,7 @@ export function PrintPanel({
   onNumberOutline,
   simple,
   note,
+  library,
 }: {
   eventId: string
   doc: EventDoc
@@ -268,6 +271,16 @@ export function PrintPanel({
   simple: boolean
   /** What the Simple editor shows of Advanced content, under the picker. */
   note?: ReactNode
+  /** Publishing to the club library: the club, its members, the user, and a course as the library keeps it. */
+  library: {
+    clubId: string
+    clubName: string
+    members: Member[]
+    userId: string
+    /** The area new entries start with. */
+    area: Area
+    snapshotOf: (courseId: string) => LibrarySnapshot
+  }
 }) {
   const { t } = useTranslation()
   const [tab, setTab] = useState<PrintTab>('page')
@@ -303,6 +316,19 @@ export function PrintPanel({
 
   // The export prints the event as saved: wait for the latest changes to be saved.
   const saved = saveStatus === 'saved'
+
+  // The club library: which courses are in it, and publishing the chosen ones (not the all-controls page).
+  const published = usePublishedCourses(eventId)
+  const entryOf = (courseId: string) => published.data?.find(p => p.courseId === courseId)
+  const [alsoPublish, setAlsoPublish] = useState(false)
+  const [publishOpen, setPublishOpen] = useState(false)
+  const [publishedNow, setPublishedNow] = useState<string[] | null>(null)
+  const publishable = pages.filter(c => chosen.has(c.id) && c.id !== ALL_CONTROLS)
+  const makePdf = () => {
+    request.mutate({ courseIds, separate: !simple && separate && courseIds.length > 1 })
+    // The PDF being made shows in Output.
+    setTab('output')
+  }
   const download = async (x: ExportSummary) => {
     setDownloadError(false)
     try {
@@ -432,6 +458,14 @@ export function PrintPanel({
                       })}
                 </span>
               </label>
+              {entryOf(c.id) && (
+                <span
+                  className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-bold whitespace-nowrap text-brand-700"
+                  title={t('library.publish.inLibraryHelp', { name: entryOf(c.id)?.name })}
+                >
+                  {t('library.publish.inLibrary')}
+                </span>
+              )}
               {isShown ? (
                 <span className="text-xs text-info">{t('print.shown')}</span>
               ) : (
@@ -549,18 +583,59 @@ export function PrintPanel({
         {shownTab === 'page' ? page : shownTab === 'look' ? look : output}
       </PanelTabs>
       <PanelFooter>
+        <label className="flex items-center gap-2 text-[13px] font-semibold">
+          <input
+            type="checkbox"
+            className="size-4 accent-brand-600"
+            checked={alsoPublish}
+            onChange={e => {
+              setAlsoPublish(e.target.checked)
+              setPublishedNow(null)
+            }}
+          />
+          {t('library.publish.also')}
+        </label>
+        {alsoPublish && publishable.length === 0 && courseIds.length > 0 && (
+          <span className="text-xs text-muted">{t('library.publish.nothingToPublish')}</span>
+        )}
+        {alsoPublish && publishable.length > 0 && publishable.length < courseIds.length && (
+          <span className="text-xs text-muted">{t('library.publish.allControlsLeftOut')}</span>
+        )}
         <Button
           variant="primary"
           size="lg"
-          disabled={courseIds.length === 0 || !saved || request.isPending}
-          onClick={() => {
-            request.mutate({ courseIds, separate: !simple && separate && courseIds.length > 1 })
-            // The PDF being made shows in Output.
-            setTab('output')
-          }}
+          // Publishing waits to know which courses are in the library already.
+          disabled={courseIds.length === 0 || !saved || request.isPending || (alsoPublish && published.data === undefined)}
+          onClick={() => (alsoPublish && publishable.length > 0 ? setPublishOpen(true) : makePdf())}
         >
           {t('print.make', { count: courseIds.length })}
         </Button>
+        {publishedNow && publishedNow.length > 0 && (
+          <span role="status" className="text-xs">
+            {t('library.publish.done', { courses: publishedNow.join(', ') })}{' '}
+            <Link to={`/clubs/${library.clubId}/library`}>{t('library.publish.open')}</Link>
+          </span>
+        )}
+        {publishOpen && (
+          <PublishDialog
+            eventId={eventId}
+            clubId={library.clubId}
+            clubName={library.clubName}
+            courses={publishable}
+            published={published.data ?? []}
+            members={library.members}
+            userId={library.userId}
+            area={library.area}
+            snapshotOf={library.snapshotOf}
+            onCancel={() => setPublishOpen(false)}
+            onDone={(names, withPdf) => {
+              setPublishOpen(false)
+              setAlsoPublish(false)
+              setPublishedNow(names)
+              if (withPdf) makePdf()
+            }}
+          />
+        )}
         {courseIds.length === 0 ? (
           <span className="text-xs text-muted">{t('print.chooseCourse')}</span>
         ) : saveStatus === 'unsaved' || saveStatus === 'saving' ? (

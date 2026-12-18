@@ -6,6 +6,7 @@ import { Loading, PageHeader } from './components/ui.tsx'
 import { AccountPage } from './pages/AccountPage.tsx'
 import { ClubEventsPage } from './pages/ClubEventsPage.tsx'
 import { ClubLayout } from './pages/ClubLayout.tsx'
+import { ClubLibraryPage } from './pages/ClubLibraryPage.tsx'
 import { ClubMapsPage } from './pages/ClubMapsPage.tsx'
 import { ClubMembersPage } from './pages/ClubMembersPage.tsx'
 import { ClubOverviewPage } from './pages/ClubOverviewPage.tsx'
@@ -13,6 +14,7 @@ import { ClubSettingsPage } from './pages/ClubSimplePages.tsx'
 import { ClubsPage } from './pages/ClubsPage.tsx'
 import { GettingStartedPage, LiveloxHelpPage } from './pages/HelpPage.tsx'
 import { InvitePage } from './pages/InvitePage.tsx'
+import { LibraryEntryPage } from './pages/LibraryEntryPage.tsx'
 
 // The map page brings OpenLayers; load it only when a map is opened.
 const MapPage = lazy(() => import('./pages/MapPage.tsx').then(m => ({ default: m.MapPage })))
@@ -54,6 +56,8 @@ export function App() {
             }
           />
           <Route path="events" element={<ClubEventsPage />} />
+          <Route path="library" element={<ClubLibraryPage />} />
+          <Route path="library/:entryId" element={<LibraryEntryPage />} />
           <Route path="members" element={<ClubMembersPage />} />
           <Route path="settings" element={<ClubSettingsPage />} />
         </Route>
