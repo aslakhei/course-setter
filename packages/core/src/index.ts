@@ -229,6 +229,7 @@ export {
   showDescriptions,
   withSharedPrint,
 } from './print/layout.ts'
+export { libraryDoc, libraryFacts, withoutMissingImages } from './print/library.ts'
 export { ellipse, roundedRect, scaleBarLength } from './print/marks.ts'
 export { insertNode, mapNodes, moveHandle, moveNode, moveNodes, penNode, removeNode, toggleCorner } from './print/nodes.ts'
 export {
