@@ -1,9 +1,11 @@
+import type { TFunction } from 'i18next'
 import { type FormEvent, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { VersionStatus, versionLabel } from '../components/MapCard.tsx'
 import { MapViewer } from '../components/MapViewer.tsx'
 import { Button, ErrorMessage, fieldClass, Loading } from '../components/ui.tsx'
+import { ApiError } from '../lib/api.ts'
 import { formatDate } from '../lib/format.ts'
 import {
   type ClubMap,
@@ -93,7 +95,7 @@ export function MapPage() {
           </>
         )}
       </div>
-      {deleteVersion.isError && <ErrorMessage>{t('common.error')}</ErrorMessage>}
+      {deleteVersion.isError && <ErrorMessage>{deleteError(deleteVersion.error, t)}</ErrorMessage>}
       {version.data && <Details version={version.data} isAdmin={isAdmin} />}
       {isAdmin && uploading && (
         <div className="max-w-md">
@@ -270,4 +272,20 @@ function DetailsForm({ version, onDone }: { version: MapVersionDetail; onDone: (
 
 function PageMessage({ children }: { children: React.ReactNode }) {
   return <main className="mx-auto max-w-[1200px] px-5 py-6">{children}</main>
+}
+
+/** Why a version could not be deleted: events or library courses still use it (named), or something else. */
+export function deleteError(error: Error | null, t: TFunction): string {
+  if (error instanceof ApiError && error.code === 'versionInUse') return t('maps.versionInUse')
+  if (error instanceof ApiError && error.code === 'versionInLibrary') {
+    let courses: string[] = []
+    try {
+      const parsed: unknown = JSON.parse(error.detail)
+      if (Array.isArray(parsed)) courses = parsed.map(String)
+    } catch {
+      // No names: the message stands without them.
+    }
+    return t('maps.versionInLibrary', { courses: courses.join(', ') })
+  }
+  return t('common.error')
 }

@@ -72,6 +72,9 @@ export function ClubLayout() {
             <NavLink to="events" className={tabClass}>
               {t('club.tabs.events')}
             </NavLink>
+            <NavLink to="library" className={tabClass}>
+              {t('club.tabs.library')}
+            </NavLink>
             <NavLink to="members" className={tabClass}>
               {t('club.tabs.members')}
             </NavLink>
