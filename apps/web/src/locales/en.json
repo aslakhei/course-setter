@@ -785,6 +785,8 @@
     "width": "Width",
     "height": "Height",
     "stretch": "Across the page (a band)",
+    "stretchY": "Down the page (a band)",
+    "pinToMap": "Pinned to the map area (follows the map, can reach over its frame)",
     "pushMap": "Keep the map clear of it",
     "backing": "White box behind",
     "locked": "Locked",
@@ -803,7 +805,10 @@
       "centredV": "centred",
       "fromCentreH": "{{value}} {{side}} of the centre",
       "fromCentreV": "{{value}} {{side}} the centre",
-      "across": "across the page ({{left}} and {{right}} in)"
+      "across": "across the page ({{left}} and {{right}} in)",
+      "down": "down the page ({{top}} and {{bottom}} in)",
+      "beyondSide": "{{value}} beyond the {{side}}",
+      "ofMap": "{{where}}, from the map area's edges"
     },
     "mapLabel": "The printed page: select an element to change it, drag it to move it",
     "picker": {
@@ -865,7 +870,13 @@
     "mapBandsHelp": "Outermost first. They take their width from the map, inside the margin, so they fit any paper.",
     "mapBand": "Band {{number}}",
     "mapBandAdd": "Add band",
-    "mapBandRemove": "Remove"
+    "mapBandRemove": "Remove",
+    "mapPadding": "White room round the map",
+    "mapEchoes": "Shifted copies of the line",
+    "mapEchoesHelp": "Copies of the line round the map, moved down and to the right, under it.",
+    "mapEcho": "Copy {{number}}",
+    "mapEchoShift": "Shift (mm)",
+    "mapEchoAdd": "Add copy"
   },
   "branding": {
     "heading": "Branding",

@@ -276,7 +276,10 @@ export function printPage(
   }
 }
 
-/** The coloured bands round the map area (outermost first, each just outside the next) and the line on its edge. */
+/**
+ * The coloured bands round the map area (outermost first, each just outside the next), the line on its
+ * edge, and that line's shifted copies under it.
+ */
 function mapOutline(spec: PrintLayout['mapArea'], area: Bounds, clip: PathCommand[]): Primitive[] {
   const radius = spec?.radius ?? 0
   const out: Primitive[] = []
@@ -294,8 +297,28 @@ function mapOutline(spec: PrintLayout['mapArea'], area: Bounds, clip: PathComman
       color: band.color,
     })
   }
-  if (spec?.stroke)
-    out.push({ type: 'path', role: 'layout', commands: clip, lineWidth: spec.stroke.width, join: 'round', color: spec.stroke.color })
+  const stroke = spec?.stroke
+  if (!stroke) return out
+  // The farthest copy first, so the nearer ones lie over it.
+  for (const echo of [...(spec.echoes ?? [])].sort((a, b) => b.shift - a.shift))
+    out.push(
+      ...transformPrimitives(
+        [
+          {
+            type: 'path',
+            role: 'layout',
+            commands: clip,
+            lineWidth: stroke.width,
+            join: 'round',
+            color: echo.color,
+            ...(echo.opacity !== undefined && echo.opacity < 1 ? { opacity: echo.opacity } : {}),
+          },
+        ],
+        1,
+        [echo.shift, -echo.shift],
+      ),
+    )
+  out.push({ type: 'path', role: 'layout', commands: clip, lineWidth: stroke.width, join: 'round', color: stroke.color })
   return out
 }
 

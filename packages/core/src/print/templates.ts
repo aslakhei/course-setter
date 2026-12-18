@@ -5,8 +5,17 @@ import { setPrintSettings } from '../course/commands.ts'
 import type { EventDoc, PrintSettings } from '../course/doc.ts'
 import { anchorAxes, type PageElementSpec, type PrintLayout, printLayoutSchema } from './elements.ts'
 
-/** Tokens a template may use where a colour or an image goes. */
-export const TOKENS = { logo: '{club.logo}', colour: '{club.colour}', colour2: '{club.colour2}', colour3: '{club.colour3}' } as const
+/**
+ * Tokens a template may use where a colour or an image goes. {club.onColour} is the colour for text on the
+ * club's main colour: white, or near-black on a light one.
+ */
+export const TOKENS = {
+  logo: '{club.logo}',
+  colour: '{club.colour}',
+  colour2: '{club.colour2}',
+  colour3: '{club.colour3}',
+  onColour: '{club.onColour}',
+} as const
 const COLOUR_TOKENS = [TOKENS.colour, TOKENS.colour2, TOKENS.colour3] as const
 /** The club's n-th sponsor image (1, 2, …). */
 export const sponsorToken = (n: number) => `{club.sponsor.${n}}`
@@ -36,6 +45,18 @@ export function clubColours(branding: Branding): string[] {
   return set.length ? set : [DEFAULT_COLOUR]
 }
 
+/** Text on a colour: near-black on a light one, else white (whichever contrasts more, WCAG). */
+export const DARK_TEXT = '#141414'
+export function textOn(colour: string): string {
+  const channel = (i: number) => {
+    const c = Number.parseInt(colour.slice(1 + 2 * i, 3 + 2 * i), 16) / 255
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  }
+  const luminance = 0.2126 * channel(0) + 0.7152 * channel(1) + 0.0722 * channel(2)
+  // Contrast with white (1.05 / (L + 0.05)) against with near-black ((L + 0.05) / 0.0569).
+  return 1.05 / (luminance + 0.05) >= (luminance + 0.05) / 0.0569 ? '#ffffff' : DARK_TEXT
+}
+
 /** What {club.colour}, {club.colour2} and {club.colour3} become: a colour the club lacks is its last one. */
 function colourTokens(branding: Branding): Record<string, string> {
   const colours = clubColours(branding)
@@ -48,7 +69,7 @@ function colourTokens(branding: Branding): Record<string, string> {
  * club lacks is its last one (a template for three colours still prints for a club with one).
  */
 export function resolveTemplate(template: PrintLayout, branding: Branding, newId: () => string): PrintLayout {
-  const colours = colourTokens(branding)
+  const colours: Record<string, string> = { ...colourTokens(branding), [TOKENS.onColour]: textOn(clubColours(branding)[0] as string) }
   const filled = JSON.parse(JSON.stringify(template), (_key, value) =>
     typeof value === 'string' && Object.hasOwn(colours, value) ? colours[value] : value,
   ) as PrintLayout

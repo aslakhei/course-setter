@@ -16,7 +16,7 @@ import { testEvent } from '../course/test-doc.ts'
 import { drawPrimitives, paperToDevice } from '../render/canvas.ts'
 import type { Primitive } from '../render/primitives.ts'
 import { MM_PER_PT, textWidth } from '../text/lines.ts'
-import { composeLayout, elementBox, fieldValues, fillFields, layoutFor, type PageContext } from './compose.ts'
+import { composeLayout, elementBox, fieldValues, fillFields, layoutFor, type PageContext, pageFrame } from './compose.ts'
 import type { PageElementSpec, PrintLayout } from './elements.ts'
 import { defaultPrintSettings, pagePosition, pageSize, placeDescriptions, printPage } from './layout.ts'
 import { scaleBarLength } from './marks.ts'
@@ -66,7 +66,19 @@ describe('fields', () => {
   it('leaves missing values empty and unknown braces as they are', () => {
     const doc = kilometre()
     const values = fieldValues(doc, courseById(doc, 'K'), 'Club night')
-    expect(fillFields('Contour {contour}|{date}|{climb}|{nope}', values)).toBe('Contour |||{nope}')
+    expect(fillFields('{course} {climb}|{date}|{nope}', values)).toBe('Long ||{nope}')
+  })
+
+  it('leaves out a part of a line, or a line, whose fields are all empty', () => {
+    const doc = kilometre()
+    const values = fieldValues(doc, courseById(doc, 'K'), 'Club night')
+    // No climb, no contour interval, no date.
+    expect(fillFields('{course} · {length} · {climb}', values)).toBe('Long · 1.0 km')
+    expect(fillFields('{scale}\nContour {contour}\n{date}', values)).toBe('1:10 000')
+    expect(fillFields('{climb} · {course}', values)).toBe('Long')
+    // Lines and parts without fields stay, and so does a part with one field filled in.
+    expect(fillFields('Hello\n\nTrail · {course} {climb}', values)).toBe('Hello\n\nTrail · Long ')
+    expect(fillFields('{scale} · Contour {contour}', fieldValues(doc, courseById(doc, 'K'), 'x', CONTEXT))).toBe('1:10 000 · Contour 5 m')
   })
 
   it('counts every control and gives no length on the all-controls page', () => {
@@ -86,7 +98,7 @@ describe('elementBox', () => {
 
   it.each(pages)('pins an element to each corner, edge middle and the centre of %s', (_, size) => {
     const [W, H] = size
-    const at = (anchor: PageElementSpec['anchor']) => elementBox(box({ anchor }), size, 40, 20)
+    const at = (anchor: PageElementSpec['anchor']) => elementBox(box({ anchor }), pageFrame(size), 40, 20)
     // Corners: 10 mm in from the side, 5 mm in from the top or bottom (page y up).
     expect(at('tl')).toEqual({ minX: 10, maxX: 50, minY: H - 25, maxY: H - 5 })
     expect(at('tr')).toEqual({ minX: W - 50, maxX: W - 10, minY: H - 25, maxY: H - 5 })
@@ -204,6 +216,61 @@ describe('printPage with a layout', () => {
     const xs = first?.type === 'path' ? first.commands.flatMap(c => (c[0] === 'M' || c[0] === 'L' ? [c[1]] : [])) : []
     expect(Math.min(...xs)).toBe(7)
     expect(Math.max(...xs)).toBe(53)
+  })
+
+  it('ends the map at the side of a tall band, which spans the page down between its insets', () => {
+    const rail = box({ id: 'rail', anchor: 'tl', offset: [0, 0], stretchY: [0, 0], size: [60, 1], pushMap: true })
+    const right = box({ id: 'right', anchor: 'tr', offset: [0, 0], stretchY: [20, 10], size: [15, 1], pushMap: true })
+    for (const orientation of ['portrait', 'landscape'] as const) {
+      const [w, h] = pageSize('A4', orientation)
+      const doc = kilometre({ elements: [rail, right] })
+      const page = printPage(doc, courseById(doc, 'K'), 'x', settings({ orientation }))
+      expect(page.elements[0]?.box).toEqual({ minX: 0, maxX: 60, minY: 0, maxY: h })
+      expect(page.elements[1]?.box).toEqual({ minX: w - 15, maxX: w, minY: 10, maxY: h - 20 })
+      expect(page.mapArea).toEqual({ minX: 60, minY: 5, maxX: w - 15, maxY: h - 5 })
+    }
+  })
+
+  it('takes bands and padding off the map area, then pins elements to it', () => {
+    const doc = kilometre({
+      elements: [
+        header,
+        box({ id: 'break', pinTo: 'map', anchor: 'tl', offset: [8, -3], size: [30, 6], pushMap: true }),
+        box({ id: 'corner', pinTo: 'map', anchor: 'br', offset: [-2, -2], size: [10, 10] }),
+      ],
+      mapArea: { bands: [{ color: '#0b62a4', width: 2 }], padding: 4 },
+    })
+    const page = printPage(doc, courseById(doc, 'K'), 'x', settings())
+    // Margin 5, header to 30 mm from the top; then 2 mm of band and 4 mm of padding all round.
+    expect(page.mapArea).toEqual({ minX: 11, minY: 11, maxX: 199, maxY: 261 })
+    // A break in the top line: 8 mm in from the map's left edge, 3 mm over its top edge; it keeps the map as it is.
+    expect(page.elements.map(e => e.id)).toEqual(['header', 'break', 'corner'])
+    expect(page.elements[1]?.box).toEqual({ minX: 19, maxX: 49, minY: 258, maxY: 264 })
+    expect(page.elements[2]?.box).toEqual({ minX: 191, maxX: 201, minY: 9, maxY: 19 })
+  })
+
+  it('draws shifted copies of the map line under it, the farthest first', () => {
+    const doc = kilometre({
+      elements: [],
+      mapArea: {
+        stroke: { color: '#111111', width: 2 },
+        echoes: [
+          { color: '#0b62a4', shift: 3 },
+          { color: '#d9b44a', shift: 6, opacity: 0.4 },
+        ],
+      },
+    })
+    const page = printPage(doc, courseById(doc, 'K'), 'x', settings())
+    expect(page.mapOutline.map(p => [p.color, p.opacity])).toEqual([
+      ['#d9b44a', 0.4],
+      ['#0b62a4', undefined],
+      ['#111111', undefined],
+    ])
+    const first = (p: Primitive | undefined) => (p?.type === 'path' ? p.commands[0] : null)
+    expect(first(page.mapOutline[1])).toEqual(['M', 5 + 3, 292 - 3])
+    // Without a line there is nothing to copy.
+    const bare = kilometre({ elements: [], mapArea: { echoes: [{ color: '#0b62a4', shift: 3 }] } })
+    expect(printPage(bare, courseById(bare, 'K'), 'x', settings()).mapOutline).toEqual([])
   })
 
   it('prints old documents (no layout) as before', () => {

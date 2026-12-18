@@ -4,8 +4,9 @@
 // commands change the layout the course uses. Invalid results throw CourseError('invalid_layout').
 import { setPrintSettings } from '../course/commands.ts'
 import { type Course, CourseError, courseById, type EventDoc, type Point, type PrintSettings } from '../course/doc.ts'
+import type { Bounds } from '../render/primitives.ts'
 import type { FontId } from '../text/fonts.ts'
-import { layoutFor } from './compose.ts'
+import { frameOf, layoutFor } from './compose.ts'
 import { type ElementOverrides, type PageElementSpec, type PrintLayout, printLayoutSchema, type WhiteArea } from './elements.ts'
 
 /** Whether a course prints with a layout of its own (else the event's shared one). */
@@ -139,7 +140,24 @@ export function setMapAreaBands(
   })
 }
 
+/** Keep white room round the map area and its bands (0: none), in the layout the course uses. */
+export function setMapAreaPadding(doc: EventDoc, courseId: string, settings: PrintSettings, padding: number): EventDoc {
+  return withMapArea(doc, courseId, settings, area => {
+    const { padding: _old, ...rest } = area
+    return padding > 0 ? { ...rest, padding } : rest
+  })
+}
+
+/** Set or remove (null or none) the shifted copies of the line round the map area. */
+export function setMapAreaEchoes(doc: EventDoc, courseId: string, settings: PrintSettings, echoes: MapEcho[] | null): EventDoc {
+  return withMapArea(doc, courseId, settings, area => {
+    const { echoes: _old, ...rest } = area
+    return echoes?.length ? { ...rest, echoes } : rest
+  })
+}
+
 type MapArea = NonNullable<PrintLayout['mapArea']>
+export type MapEcho = NonNullable<MapArea['echoes']>[number]
 function withMapArea(doc: EventDoc, courseId: string, settings: PrintSettings, change: (area: MapArea) => MapArea): EventDoc {
   return withLayout(doc, courseById(doc, courseId), settings, l => {
     const { mapArea: old, ...rest } = l
@@ -198,38 +216,49 @@ export function moveSpec<T extends PageElementSpec>(spec: T, [dx, dy]: Point): T
   const stretch: [number, number] | undefined = spec.stretch
     ? [Math.max(0, spec.stretch[0] + dx), Math.max(0, spec.stretch[1] - dx)]
     : undefined
-  return { ...spec, offset, ...(stretch ? { stretch } : {}) }
+  const stretchY: [number, number] | undefined = spec.stretchY
+    ? [Math.max(0, spec.stretchY[0] - dy), Math.max(0, spec.stretchY[1] + dy)]
+    : undefined
+  return { ...spec, offset, ...(stretch ? { stretch } : {}), ...(stretchY ? { stretchY } : {}) }
 }
 
+/** The page an element is placed on: its size, and its map area (what elements pinned to the map are pinned to). */
+export type PageFrames = { size: Point; mapArea: Bounds }
+
 /**
- * The element with its box (page mm, y up) at `box` on a page of `size`, pinned to `anchor` (default:
- * its own): the inverse of elementBox. A band keeps spanning between insets; a text element's height
- * follows its lines, so only its width is taken.
+ * The element with its box (page mm, y up) at `box` on `page`, pinned to `anchor` (default: its own) of
+ * what it is pinned to (the page, or its map area): the inverse of elementBox. A band keeps spanning
+ * between insets; a text element's height follows its lines, so only its width is taken.
  */
-export function specForBox<T extends PageElementSpec>(
-  spec: T,
-  box: { minX: number; minY: number; maxX: number; maxY: number },
-  size: Point,
-  anchor = spec.anchor,
-): T {
-  const [pageW, pageH] = size
+export function specForBox<T extends PageElementSpec>(spec: T, box: Bounds, page: PageFrames, anchor = spec.anchor): T {
+  const frame = frameOf(spec, page)
+  const [frameW, frameH] = [frame.maxX - frame.minX, frame.maxY - frame.minY]
   const w = box.maxX - box.minX
   const h = box.maxY - box.minY
-  const top = pageH - box.maxY
+  // From the frame's left and top edges.
+  const left = box.minX - frame.minX
+  const top = frame.maxY - box.maxY
+  const bottom = box.minY - frame.minY
   const { h: hs, v: vs } = sides(anchor)
-  const dx = hs === 'left' ? box.minX : hs === 'right' ? pageW - box.maxX : box.minX - (pageW - w) / 2
-  const dy = vs === 'top' ? top : vs === 'bottom' ? box.minY : top - (pageH - h) / 2
+  const dx = hs === 'left' ? left : hs === 'right' ? frameW - left - w : left - (frameW - w) / 2
+  const dy = vs === 'top' ? top : vs === 'bottom' ? bottom : top - (frameH - h) / 2
   const round = (v: number) => Math.round(v * 100) / 100
-  const stretch: [number, number] | undefined = spec.stretch
-    ? [round(Math.max(0, box.minX)), round(Math.max(0, pageW - box.maxX))]
-    : undefined
+  const stretch: [number, number] | undefined = spec.stretch ? [round(Math.max(0, left)), round(Math.max(0, frameW - left - w))] : undefined
+  const stretchY: [number, number] | undefined = spec.stretchY ? [round(Math.max(0, top)), round(Math.max(0, bottom))] : undefined
   return {
     ...spec,
     anchor,
     offset: [round(dx), round(dy)],
     size: [round(Math.max(0.5, w)), spec.kind === 'text' ? spec.size[1] : round(Math.max(0.5, h))],
     ...(stretch ? { stretch } : {}),
+    ...(stretchY ? { stretchY } : {}),
   }
+}
+
+/** The element pinned to the page or to the map area instead, staying where it is (`box`). */
+export function pinSpecTo<T extends PageElementSpec>(spec: T, box: Bounds, page: PageFrames, target: 'page' | 'map'): T {
+  const { pinTo: _old, ...rest } = spec
+  return specForBox((target === 'map' ? { ...rest, pinTo: 'map' } : rest) as T, box, page)
 }
 
 /** The kinds of element the editor adds from its palette. */

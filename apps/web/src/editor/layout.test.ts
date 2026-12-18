@@ -100,6 +100,13 @@ describe('naming and describing elements', () => {
     expect(pinnedText(rect('r', { anchor: 'tl', offset: [0, 0], stretch: [5, 6] }), t)).toBe(
       'across the page (5 mm and 6 mm in), 0 mm from the top',
     )
+    expect(pinnedText(rect('r', { anchor: 'tl', offset: [0, 0], stretchY: [0, 10] }), t)).toBe(
+      '0 mm from the left, down the page (0 mm and 10 mm in)',
+    )
+    // Pinned to the map area, reaching over its frame.
+    expect(pinnedText(rect('r', { anchor: 'tr', offset: [12, -3], pinTo: 'map' }), t)).toBe(
+      "12 mm from the right, 3 mm beyond the top, from the map area's edges",
+    )
   })
 
   it('splits a font into family and weight and back', () => {

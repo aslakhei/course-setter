@@ -68,9 +68,31 @@ export function fieldValues(doc: EventDoc, course: Course, title: string, contex
   }
 }
 
-/** The text with each known {field} replaced; unknown braces stay as they are. */
+/** Between the parts of a line of fields: "Long · 5.2 km · 120 m". */
+const SEPARATOR = ' · '
+
+/**
+ * The text with each known {field} replaced; unknown braces stay as they are. A part of a line (between
+ * " · ") whose fields are all empty is left out, and so is a line left with nothing: "Contour {contour}"
+ * prints nothing for a map without a contour interval, "{course} · {climb}" no dangling dot.
+ */
 export function fillFields(text: string, values: Record<Field, string>): string {
-  return text.replace(/\{(\w+)\}/g, (whole, name: string) => (Object.hasOwn(values, name) ? values[name as Field] : whole))
+  const known = (name: string): name is Field => Object.hasOwn(values, name)
+  const fill = (part: string) => part.replace(/\{(\w+)\}/g, (whole, name: string) => (known(name) ? values[name] : whole))
+  // Only parts with fields can go: the fields in them, all empty.
+  const empty = (part: string) => {
+    const names = [...part.matchAll(/\{(\w+)\}/g)].map(m => m[1] as string).filter(known)
+    return names.length > 0 && names.every(name => values[name].trim() === '')
+  }
+  return text
+    .split('\n')
+    .flatMap(line => {
+      const parts = line.split(SEPARATOR)
+      const kept = parts.filter(part => !empty(part))
+      if (kept.length === 0) return []
+      return [kept.map(fill).join(SEPARATOR)]
+    })
+    .join('\n')
 }
 
 /**
@@ -120,20 +142,33 @@ export function layoutAssetIds(doc: EventDoc, courseIds: string[]): string[] {
 /** An element on the page: its box (page mm, y up) and what it draws, a white backing box first. */
 export type PlacedElement = { id: string; kind: PageElementSpec['kind']; box: Bounds; primitives: Primitive[]; locked: boolean }
 
-/** Where an element of this width and height lies on a page of `size`, by its anchor, offset and stretch. */
-export function elementBox(spec: PageElementSpec, size: Point, width: number, height: number): Bounds {
-  const [pageW, pageH] = size
+/** The whole page of `size` as a box (y up): the frame elements are pinned to unless pinned to the map. */
+export const pageFrame = (size: Point): Bounds => ({ minX: 0, minY: 0, maxX: size[0], maxY: size[1] })
+
+/** What an element is pinned to on a page: the page itself, or the map area. */
+export const frameOf = (spec: Pick<PageElementSpec, 'pinTo'>, page: { size: Point; mapArea: Bounds }): Bounds =>
+  spec.pinTo === 'map' ? page.mapArea : pageFrame(page.size)
+
+/**
+ * Where an element of this width and height lies in `frame` (the page, or the map area it is pinned to;
+ * y up), by its anchor, offset and stretch.
+ */
+export function elementBox(spec: PageElementSpec, frame: Bounds, width: number, height: number): Bounds {
+  const [frameW, frameH] = [frame.maxX - frame.minX, frame.maxY - frame.minY]
   const [dx, dy] = spec.offset
   const { h, v } = anchorAxes(spec.anchor)
-  const left = spec.stretch ? spec.stretch[0] : h === 'left' ? dx : h === 'right' ? pageW - dx - width : (pageW - width) / 2 + dx
+  const left = spec.stretch ? spec.stretch[0] : h === 'left' ? dx : h === 'right' ? frameW - dx - width : (frameW - width) / 2 + dx
   // From the top edge, y down; the box is returned y up.
-  const top = v === 'top' ? dy : v === 'bottom' ? pageH - dy - height : (pageH - height) / 2 + dy
-  return { minX: left, maxX: left + width, minY: pageH - top - height, maxY: pageH - top }
+  const top = spec.stretchY ? spec.stretchY[0] : v === 'top' ? dy : v === 'bottom' ? frameH - dy - height : (frameH - height) / 2 + dy
+  return { minX: frame.minX + left, maxX: frame.minX + left + width, minY: frame.maxY - top - height, maxY: frame.maxY - top }
 }
 
-/** The element's width: the page between its stretch insets, or its own. */
-const widthOf = (spec: PageElementSpec, size: Point) =>
-  spec.stretch ? Math.max(0.5, size[0] - spec.stretch[0] - spec.stretch[1]) : spec.size[0]
+/** The element's width and height in its frame: between its stretch insets, or its own. */
+export function sizeIn(spec: PageElementSpec, frame: Bounds): Point {
+  const width = spec.stretch ? Math.max(0.5, frame.maxX - frame.minX - spec.stretch[0] - spec.stretch[1]) : spec.size[0]
+  const height = spec.stretchY ? Math.max(0.5, frame.maxY - frame.minY - spec.stretchY[0] - spec.stretchY[1]) : spec.size[1]
+  return [width, height]
+}
 
 function drawElement(spec: PageElementSpec, box: Bounds, values: Record<Field, string>, printScale: number): Primitive[] {
   const owner = spec.id
@@ -178,7 +213,9 @@ export type ComposedLayout = {
 /**
  * The layout on a course's page of `size` mm with a white `margin`: every element placed and drawn, and
  * the map area that is left. Elements that keep the map clear (`pushMap`) end the map area at their edge:
- * at the bottom of one in the upper half of the page, at the top of one in the lower half.
+ * a wide one at the bottom of it in the upper half of the page, at its top in the lower half; a tall one
+ * at its right side in the left half, at its left side in the right half. Bands and padding round the map
+ * come off what is left; then the elements pinned to the map area are placed on it.
  */
 export function composeLayout(
   doc: EventDoc,
@@ -191,60 +228,69 @@ export function composeLayout(
   const layout = layoutFor(doc, settings)
   const values = fieldValues(doc, course, title, context)
   const area: Bounds = { minX: settings.margin, minY: settings.margin, maxX: size[0] - settings.margin, maxY: size[1] - settings.margin }
-  const elements = layout.elements
-    .filter(spec => !spec.hidden)
-    .map((spec): PlacedElement => {
-      const width = widthOf(spec, size)
-      const text =
-        spec.kind === 'text'
-          ? layoutText({
-              text: fillFields(spec.text, values),
-              font: spec.font,
-              sizePt: spec.sizePt,
-              width,
-              ...(spec.align ? { align: spec.align } : {}),
-              ...(spec.lineHeight ? { lineHeight: spec.lineHeight } : {}),
-            })
-          : null
-      const height = text ? text.height : spec.size[1]
-      const box = elementBox(spec, size, width, height)
-      const primitives = drawElement(spec, box, values, course.printScale)
-      const pad = spec.backing?.padding
-      // A text's white box hugs its lines (not its whole width), covering no more map than it must.
-      const printed = text?.lines.filter(l => l.width > 0) ?? []
-      const behind =
-        text && printed.length
-          ? {
-              ...box,
-              minX: box.minX + Math.min(...printed.map(l => l.x)),
-              maxX: box.minX + Math.max(...printed.map(l => l.x + l.width)),
-            }
-          : box
-      const outer =
-        pad === undefined ? box : { minX: behind.minX - pad, minY: behind.minY - pad, maxX: behind.maxX + pad, maxY: behind.maxY + pad }
-      if (pad !== undefined)
-        primitives.unshift({
-          type: 'path',
-          role: 'layout',
-          owner: spec.id,
-          commands: roundedRect(outer),
-          lineWidth: 0,
-          filled: true,
-          color: '#ffffff',
-        })
-      if (spec.pushMap) {
-        if ((outer.minY + outer.maxY) / 2 > size[1] / 2) area.maxY = Math.min(area.maxY, outer.minY)
-        else area.minY = Math.max(area.minY, outer.maxY)
-      }
-      return { id: spec.id, kind: spec.kind, box, primitives, locked: spec.locked === true }
-    })
-  // Bands round the map take their width from the map area.
-  const bands = (layout.mapArea?.bands ?? []).reduce((sum, band) => sum + band.width, 0)
+  const place = (spec: PageElementSpec, frame: Bounds): { placed: PlacedElement; outer: Bounds } => {
+    const [width, ownHeight] = sizeIn(spec, frame)
+    const text =
+      spec.kind === 'text'
+        ? layoutText({
+            text: fillFields(spec.text, values),
+            font: spec.font,
+            sizePt: spec.sizePt,
+            width,
+            ...(spec.align ? { align: spec.align } : {}),
+            ...(spec.lineHeight ? { lineHeight: spec.lineHeight } : {}),
+          })
+        : null
+    const height = text ? text.height : ownHeight
+    const box = elementBox(spec, frame, width, height)
+    const primitives = drawElement(spec, box, values, course.printScale)
+    const pad = spec.backing?.padding
+    // A text's white box hugs its lines (not its whole width), covering no more map than it must.
+    const printed = text?.lines.filter(l => l.width > 0) ?? []
+    const behind =
+      text && printed.length
+        ? {
+            ...box,
+            minX: box.minX + Math.min(...printed.map(l => l.x)),
+            maxX: box.minX + Math.max(...printed.map(l => l.x + l.width)),
+          }
+        : box
+    const outer =
+      pad === undefined ? box : { minX: behind.minX - pad, minY: behind.minY - pad, maxX: behind.maxX + pad, maxY: behind.maxY + pad }
+    if (pad !== undefined)
+      primitives.unshift({
+        type: 'path',
+        role: 'layout',
+        owner: spec.id,
+        commands: roundedRect(outer),
+        lineWidth: 0,
+        filled: true,
+        color: '#ffffff',
+      })
+    return { placed: { id: spec.id, kind: spec.kind, box, primitives, locked: spec.locked === true }, outer }
+  }
+  const shown = layout.elements.filter(spec => !spec.hidden)
+  // On the page first: they decide where the map area ends.
+  const onPage = new Map<PageElementSpec, PlacedElement>()
+  for (const spec of shown) {
+    if (spec.pinTo === 'map') continue
+    const { placed, outer } = place(spec, pageFrame(size))
+    onPage.set(spec, placed)
+    if (!spec.pushMap) continue
+    const tall = outer.maxY - outer.minY > outer.maxX - outer.minX
+    if (tall && (outer.minX + outer.maxX) / 2 < size[0] / 2) area.minX = Math.max(area.minX, outer.maxX)
+    else if (tall) area.maxX = Math.min(area.maxX, outer.minX)
+    else if ((outer.minY + outer.maxY) / 2 > size[1] / 2) area.maxY = Math.min(area.maxY, outer.minY)
+    else area.minY = Math.max(area.minY, outer.maxY)
+  }
+  // Bands round the map and the room round them take their width from the map area.
+  const bands = (layout.mapArea?.bands ?? []).reduce((sum, band) => sum + band.width, 0) + (layout.mapArea?.padding ?? 0)
   area.minX += bands
   area.maxX -= bands
   area.minY += bands
   area.maxY -= bands
   if (area.maxX < area.minX) area.maxX = area.minX = (area.minX + area.maxX) / 2
   if (area.maxY < area.minY) area.maxY = area.minY
+  const elements = shown.map(spec => onPage.get(spec) ?? place(spec, area).placed)
   return { elements, mapArea: area, mapClip: roundedRect(area, layout.mapArea?.radius ?? 0) }
 }
