@@ -69,12 +69,12 @@ test('club branding fills in a universal template, for every course or one', asy
   const eventId = created.data.id
   await admin.from('event_revisions').insert({ event_id: eventId, revision: 1, doc })
 
-  // Header band for every course: the club colour and logo.
+  // Summit for every course: the club colour and logo.
   await page.goto(`/clubs/${clubId}/events/${eventId}?mode=layout`)
   await page.getByRole('complementary', { name: 'Layout' }).getByRole('button', { name: 'Templates' }).click()
   const gallery = page.getByRole('dialog', { name: 'Templates' })
-  await expect(gallery.getByRole('img', { name: 'Header band' })).toBeVisible()
-  await gallery.getByRole('button', { name: /^Header band/ }).click()
+  await expect(gallery.getByRole('img', { name: 'Summit' })).toBeVisible()
+  await gallery.getByRole('button', { name: /^Summit/ }).click()
   await gallery.getByRole('button', { name: 'Use this template' }).click()
   await expect(gallery).toHaveCount(0)
   await waitSaved(page)
@@ -84,18 +84,18 @@ test('club branding fills in a universal template, for every course or one', asy
   expect(band.fill?.color).toBe('#1f5a3a')
   expect(elements.find(e => e.kind === 'image')).toMatchObject({ asset: logoId })
 
-  // Competition for Long only: its own layout, with the sponsor and a line round the map.
+  // Hairline for Long only: its own layout, with the sponsor and a line round the map.
   await page.getByRole('complementary', { name: 'Layout' }).getByRole('button', { name: 'Templates' }).click()
-  await gallery.getByRole('button', { name: /^Competition/ }).click()
+  await gallery.getByRole('button', { name: /^Hairline/ }).click()
   await gallery.getByText('Only Long', { exact: true }).click()
   await gallery.getByRole('button', { name: 'Use this template' }).click()
   await waitSaved(page)
   now = await saved(eventId)
   const own = now.courses.find(c => c.id === 'K')?.print?.ownLayout
-  expect(own?.mapArea?.stroke?.color).toBe('#1f5a3a')
+  expect(own?.mapArea?.stroke?.color).toBe('#111111')
   // The logo is the club logo and the one sponsor.
   expect(own?.elements.filter(e => e.kind === 'image').map(e => (e.kind === 'image' ? e.asset : null))).toEqual([logoId, logoId])
-  // The shared layout (Header band) is unchanged for Short.
+  // The shared layout (Summit) is unchanged for Short.
   expect(now.printLayout?.elements.length).toBe(elements.length)
 })
 
@@ -269,21 +269,27 @@ test('three club colours, a wide logo in its own shape, and the logo in the club
   const layoutPanel = page.getByRole('complementary', { name: 'Layout' })
   const gallery = page.getByRole('dialog', { name: 'Templates' })
 
-  // Header band: the template's square box holds the wide logo in its own shape.
+  // Summit: the template's box holds the wide logo in its own shape.
   await layoutPanel.getByRole('button', { name: 'Templates' }).click()
-  await gallery.getByRole('button', { name: /^Header band/ }).click()
+  await gallery.getByRole('button', { name: /^Summit/ }).click()
   await gallery.getByRole('button', { name: 'Use this template' }).click()
   await waitSaved(page)
   const image = (await saved(eventId)).printLayout?.elements.find(e => e.kind === 'image')
-  expect(image?.size[0]).toBeCloseTo(18, 6)
-  expect(image?.size[1]).toBeCloseTo(6, 6)
+  expect(image?.size[0]).toBeCloseTo(36, 6)
+  expect(image?.size[1]).toBeCloseTo(12, 6)
 
-  // Stripes: a band round the map for each of the three colours.
+  // Ribbons: a band round the map for each of the three colours, white gaps between them.
   await layoutPanel.getByRole('button', { name: 'Templates' }).click()
-  await gallery.getByRole('button', { name: /^Stripes/ }).click()
+  await gallery.getByRole('button', { name: /^Ribbons/ }).click()
   await gallery.getByRole('button', { name: 'Use this template' }).click()
   await waitSaved(page)
-  expect((await saved(eventId)).printLayout?.mapArea?.bands?.map(b => b.color)).toEqual(['#1f5a3a', '#d9b44a', '#c8102e'])
+  expect((await saved(eventId)).printLayout?.mapArea?.bands?.map(b => b.color)).toEqual([
+    '#1f5a3a',
+    '#ffffff',
+    '#d9b44a',
+    '#ffffff',
+    '#c8102e',
+  ])
 
   // The white outline round the control numbers, for every course: in Print, with the symbols.
   await page.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Print' }).click()

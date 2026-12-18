@@ -620,7 +620,7 @@ const layoutTemplatesSheet = (): Sheet => {
   const cells: Cell[] = []
   const runs = [
     ...UNIVERSAL_TEMPLATES.flatMap(t => papers.map(([paper, orientation]) => ({ t, paper, orientation, branding }))),
-    ...UNIVERSAL_TEMPLATES.filter(t => t.id === 'stripes' || t.id === 'ribbon').flatMap(t =>
+    ...UNIVERSAL_TEMPLATES.filter(t => t.club).flatMap(t =>
       fewer.map(b => ({ t, paper: 'A4' as const, orientation: 'portrait' as const, branding: b })),
     ),
   ]
