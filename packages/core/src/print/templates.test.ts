@@ -8,6 +8,7 @@ import {
   applyLayout,
   type Branding,
   clubColours,
+  DARK_TEXT,
   DEFAULT_COLOUR,
   fitImages,
   NO_BRANDING,
@@ -15,6 +16,7 @@ import {
   resolveTemplate,
   sponsorToken,
   TOKENS,
+  textOn,
   tokenizeLayout,
 } from './templates.ts'
 import { UNIVERSAL_TEMPLATES, universalLayout } from './universal.ts'
@@ -81,6 +83,25 @@ describe('resolving a template', () => {
         const layout = resolveTemplate(universalLayout(t, b), b, counter())
         expect(eventDocSchema.safeParse({ ...event(), printLayout: layout }).success, t.id).toBe(true)
       }
+  })
+
+  it('writes text on the club colour in white, or near-black on a light colour', () => {
+    const text: PrintLayout = {
+      elements: [
+        { id: 't', kind: 'text', anchor: 'tl', offset: [5, 5], size: [50, 1], text: 'x', font: 'sans', sizePt: 10, color: TOKENS.onColour },
+      ],
+    }
+    const colourOf = (colour: string) => {
+      const [e] = resolveTemplate(text, { ...NO_BRANDING, colour }, counter()).elements
+      return e?.kind === 'text' ? e.color : null
+    }
+    expect(['#1f5a3a', '#17306a', '#b3122e', '#1d4e89'].map(colourOf)).toEqual(['#ffffff', '#ffffff', '#ffffff', '#ffffff'])
+    expect(['#f0b323', '#ffd700', '#4fa3d9'].map(colourOf)).toEqual([DARK_TEXT, DARK_TEXT, DARK_TEXT])
+    expect(textOn('#000000')).toBe('#ffffff')
+    expect(textOn('#ffffff')).toBe(DARK_TEXT)
+    // Saved as a template, white stays white: the token is only ever filled in.
+    const white = resolveTemplate(text, BRANDING, counter())
+    expect(JSON.stringify(tokenizeLayout(white, BRANDING))).not.toContain(TOKENS.onColour)
   })
 
   it('counts the colours the club has set, gaps closed up, the default when none', () => {

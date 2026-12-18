@@ -10,13 +10,14 @@ import {
   type Point,
   type PrintSettings,
 } from '../course/doc.ts'
-import { elementBox, layoutFor } from './compose.ts'
+import { elementBox, frameOf, layoutFor } from './compose.ts'
 import {
   addLayoutElement,
   detachLayout,
   duplicateLayoutElement,
   moveSpec,
   newElement,
+  pinSpecTo,
   reattachLayout,
   removeLayoutElement,
   reorderLayoutElement,
@@ -135,35 +136,66 @@ describe('one course differing from the shared layout', () => {
 
 describe('moving and re-boxing elements', () => {
   const pages: Point[] = [pageSize('A4', 'portrait'), pageSize('A4', 'landscape'), pageSize('A3', 'portrait')]
+  // The page, and a map area inside it (as bands and margins leave it): an element is pinned to one of them.
+  const framesOf = (size: Point) => ({ size, mapArea: { minX: 12, minY: 9, maxX: size[0] - 7, maxY: size[1] - 30 } })
+  const targets = ['page', 'map'] as const
+  const pinned = (target: (typeof targets)[number], over: Partial<PageElementSpec> = {}) =>
+    rect('x', { ...over, ...(target === 'map' ? { pinTo: 'map' as const } : {}) })
 
   it('moves an element by the delta on the page, whatever it is pinned to', () => {
     for (const size of pages)
-      for (const anchor of ANCHORS) {
-        const spec = rect('x', { anchor, offset: [12, 7] })
-        const before = elementBox(spec, size, 40, 20)
-        const after = elementBox(moveSpec(spec, [5, -3]), size, 40, 20)
-        expect(after.minX - before.minX, `${anchor}`).toBeCloseTo(5, 9)
-        expect(after.minY - before.minY, `${anchor}`).toBeCloseTo(-3, 9)
-      }
+      for (const target of targets)
+        for (const anchor of ANCHORS) {
+          const spec = pinned(target, { anchor, offset: [12, 7] })
+          const frame = frameOf(spec, framesOf(size))
+          const before = elementBox(spec, frame, 40, 20)
+          const after = elementBox(moveSpec(spec, [5, -3]), frame, 40, 20)
+          expect(after.minX - before.minX, `${target} ${anchor}`).toBeCloseTo(5, 9)
+          expect(after.minY - before.minY, `${target} ${anchor}`).toBeCloseTo(-3, 9)
+        }
   })
 
-  it('puts an element at a box, pinned to its own anchor or another, so that it lies exactly there', () => {
+  it('puts an element at a box, pinned to its own anchor or another of the page or the map area, so that it lies exactly there', () => {
     const box = { minX: 31.5, minY: 120, maxX: 81.5, maxY: 145 }
     for (const size of pages)
-      for (const anchor of ANCHORS) {
-        const spec = specForBox(rect('x', { anchor: 'br' }), box, size, anchor)
-        expect(spec.anchor).toBe(anchor)
-        const placed = elementBox(spec, size, spec.size[0], spec.size[1])
-        for (const k of ['minX', 'minY', 'maxX', 'maxY'] as const) expect(placed[k], `${anchor} ${k}`).toBeCloseTo(box[k], 6)
-      }
+      for (const target of targets)
+        for (const anchor of ANCHORS) {
+          const spec = specForBox(pinned(target, { anchor: 'br' }), box, framesOf(size), anchor)
+          expect(spec.anchor).toBe(anchor)
+          const placed = elementBox(spec, frameOf(spec, framesOf(size)), spec.size[0], spec.size[1])
+          for (const k of ['minX', 'minY', 'maxX', 'maxY'] as const) expect(placed[k], `${target} ${anchor} ${k}`).toBeCloseTo(box[k], 6)
+        }
   })
 
-  it('keeps a band spanning between insets, and a text element as high as its lines', () => {
+  it('measures from the map area for an element pinned to it, outwards when the offset is negative', () => {
+    const page = framesOf([297, 210])
+    const spec = pinned('map', { anchor: 'tl', offset: [10, -4], size: [40, 8] })
+    // 10 mm right of the map's left edge, reaching 4 mm above its top edge.
+    expect(elementBox(spec, frameOf(spec, page), 40, 8)).toEqual({ minX: 22, maxX: 62, minY: 180 - 8 + 4, maxY: 184 })
+  })
+
+  it('pins an element to the map area or back to the page where it is', () => {
+    const page = framesOf([210, 297])
+    const box = { minX: 50, minY: 40, maxX: 90, maxY: 60 }
+    const onMap = pinSpecTo(rect('x', { anchor: 'tr' }), box, page, 'map')
+    expect(onMap).toMatchObject({ pinTo: 'map', anchor: 'tr', offset: [113, 207] })
+    const back = pinSpecTo(onMap, box, page, 'page')
+    expect(back.pinTo).toBeUndefined()
+    expect(back.offset).toEqual([120, 237])
+  })
+
+  it('keeps a band spanning between insets, across or down, and a text element as high as its lines', () => {
+    const page = framesOf([210, 297])
     const band = rect('b', { stretch: [5, 5] })
     expect(moveSpec(band, [3, 0]).stretch).toEqual([8, 2])
-    expect(specForBox(band, { minX: 10, minY: 0, maxX: 190, maxY: 20 }, [210, 297]).stretch).toEqual([10, 20])
+    expect(specForBox(band, { minX: 10, minY: 0, maxX: 190, maxY: 20 }, page).stretch).toEqual([10, 20])
+    const side = rect('s', { stretchY: [0, 0] })
+    // Up by 4 mm: 4 mm further from the bottom edge, and over the top edge (no inset below 0).
+    expect(moveSpec(side, [0, 4]).stretchY).toEqual([0, 4])
+    expect(moveSpec({ ...side, stretchY: [10, 10] }, [0, -4]).stretchY).toEqual([14, 6])
+    expect(specForBox(side, { minX: 0, minY: 20, maxX: 60, maxY: 287 }, page).stretchY).toEqual([10, 20])
     const text: PageElementSpec = { ...rect('t'), kind: 'text', text: 'Hi', font: 'sans', sizePt: 12, color: '#000000', size: [40, 1] }
-    expect(specForBox(text, { minX: 0, minY: 0, maxX: 70, maxY: 50 }, [210, 297]).size).toEqual([70, 1])
+    expect(specForBox(text, { minX: 0, minY: 0, maxX: 70, maxY: 50 }, page).size).toEqual([70, 1])
   })
 })
 

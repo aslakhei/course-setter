@@ -27,6 +27,7 @@ import {
   type PrintChange,
   type PrintLayout,
   type PrintSettings,
+  pageFrame,
   pageOf,
   pageSize,
   parseDoc,
@@ -384,6 +385,7 @@ function Editor({
   const layoutEditing = useMemo((): LayoutEditing | null => {
     if (!layoutMode || !printCourse || !printSettings) return null
     const size = pageSize(printSettings.paper, printSettings.orientation)
+    const frames = { size, mapArea: pageFrame(size) }
     return {
       selected: layoutSelected,
       // A selection on the page shows its properties.
@@ -393,7 +395,7 @@ function Editor({
       },
       place: (id, box) => {
         const spec = shownElement(doc, printSettings, id)
-        return spec ? placeElement(doc, printCourse, printSettings, appliesTo, specForBox(spec, box, size)) : doc
+        return spec ? placeElement(doc, printCourse, printSettings, appliesTo, specForBox(spec, box, shownPage ?? frames)) : doc
       },
       onEdit: next => dispatch({ type: 'edit', doc: next }),
       pen,
@@ -919,6 +921,7 @@ function Editor({
                   course={printCourse}
                   settings={printSettings}
                   size={shownPage.size}
+                  mapArea={shownPage.mapArea}
                   placed={shownPage.elements}
                   appliesTo={appliesTo}
                   pen={pen}

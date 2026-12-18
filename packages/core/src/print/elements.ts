@@ -24,7 +24,11 @@ export function anchorAxes(anchor: Anchor): { h: 'left' | 'right' | 'middle'; v:
 export const NORTH_ARROW_STYLES = ['arrow', 'needle'] as const
 export const SHAPES = ['rect', 'ellipse', 'line'] as const
 /** How many coloured bands a frame round the map area may have. */
-export const MAX_MAP_BANDS = 3
+export const MAX_MAP_BANDS = 5
+/** How many shifted copies of the line round the map area a layout may have. */
+export const MAX_MAP_ECHOES = 2
+/** What an element is pinned to: the page's edges, or the map area's (it follows the map wherever bands and margins put it). */
+export const PIN_TARGETS = ['page', 'map'] as const
 
 const point = z.tuple([z.number().finite(), z.number().finite()])
 const size = z.tuple([z.number().min(0.5).max(1000), z.number().min(0.5).max(1000)])
@@ -35,6 +39,12 @@ const common = {
   id: z.string().min(1).max(64),
   anchor: z.enum(ANCHORS),
   /**
+   * Pinned to the page's edges (absent) or the map area's: then the offset is from the map area's edges,
+   * and a negative one reaches out over the frame round it (a break in a frame line, a corner bracket).
+   * An element pinned to the map does not keep the map clear of it.
+   */
+  pinTo: z.enum(PIN_TARGETS).optional(),
+  /**
    * mm from the anchor, inwards from the edges it is pinned to: [from the left or right edge, from the
    * top or bottom edge]. For an anchor in the middle (t, b, c horizontally; l, r, c vertically) it moves
    * the element right or down from there.
@@ -44,7 +54,12 @@ const common = {
   size,
   /** Spans the page from this far in from the left edge to this far in from the right edge (a band); `size[0]` is not used then. */
   stretch: z.tuple([z.number().min(0).max(500), z.number().min(0).max(500)]).optional(),
-  /** Keeps the map clear of the element: the map area ends at its edge (a header or footer band). */
+  /** Spans the page from this far down from the top edge to this far up from the bottom edge (a band down the side); `size[1]` is not used then. */
+  stretchY: z.tuple([z.number().min(0).max(500), z.number().min(0).max(500)]).optional(),
+  /**
+   * Keeps the map clear of the element: the map area ends at its edge. A wide element (a header or footer
+   * band) ends it above or below; a tall one (a band down the side) at its side.
+   */
   pushMap: z.boolean().optional(),
   /** A white box behind the element, reaching `padding` mm beyond it. */
   backing: z.object({ padding: z.number().min(0).max(20) }).optional(),
@@ -129,11 +144,19 @@ export const printLayoutSchema = z
     mapArea: z
       .object({
         radius: z.number().min(0).max(30).optional(),
+        /** White room (mm) kept round the map area and its bands, inside the margin: for marks drawn just outside the map's edge. */
+        padding: z.number().min(0).max(30).optional(),
         stroke: z.object({ color, width: z.number().min(0.1).max(5) }).optional(),
         bands: z
           .array(z.object({ color, width: z.number().min(0.2).max(10) }))
           .min(1)
           .max(MAX_MAP_BANDS)
+          .optional(),
+        /** Copies of the line round the map area, each `shift` mm down and right of it, under it (needs `stroke`). */
+        echoes: z
+          .array(z.object({ color, shift: z.number().min(0.2).max(20), opacity: z.number().min(0).max(1).optional() }))
+          .min(1)
+          .max(MAX_MAP_ECHOES)
           .optional(),
       })
       .optional(),

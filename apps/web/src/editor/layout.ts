@@ -13,6 +13,7 @@ import {
   type NewElementKind,
   newElement,
   type PageElementSpec,
+  type PageFrames,
   type Point,
   type PrintSettings,
   pagePosition,
@@ -63,6 +64,7 @@ export function placeElement(
       anchor: spec.anchor,
       ...placed,
       ...(spec.stretch ? { stretch: spec.stretch } : {}),
+      ...(spec.stretchY ? { stretchY: spec.stretchY } : {}),
     }))
     const override = settings.overrides?.[spec.id]
     if (!settings.ownLayout && override && (override.offset || override.size)) {
@@ -75,8 +77,8 @@ export function placeElement(
   return setElementOverride(doc, course.id, settings, spec.id, { ...(settings.overrides?.[spec.id] ?? {}), ...placed })
 }
 
-/** The element with its box moved to `box` on a page of `size` (keeping its anchor), as the course sees it. */
-export const atBox = (spec: PageElementSpec, box: Bounds, size: Point): PageElementSpec => specForBox(spec, box, size)
+/** The element with its box moved to `box` on `page` (keeping its anchor), as the course sees it. */
+export const atBox = (spec: PageElementSpec, box: Bounds, page: PageFrames): PageElementSpec => specForBox(spec, box, page)
 
 /** The element nudged by `delta` mm (x right, y up). */
 export const nudged = (spec: PageElementSpec, delta: Point): PageElementSpec => moveSpec(spec, delta)
@@ -151,12 +153,15 @@ export function layerName(spec: PageElementSpec, t: TFunction, values?: Record<F
 
 /**
  * Where the element is pinned, in words: "7 mm from the left, 5 mm from the top", "centred, 12 mm from
- * the bottom", "across the page, …".
+ * the bottom", "across the page, …", "… of the map area".
  */
 export function pinnedText(spec: PageElementSpec, t: TFunction): string {
   const mm = (v: number) => t('layout.mm', { value: Math.round(v * 10) / 10 })
   const h = spec.anchor.endsWith('l') ? 'left' : spec.anchor.endsWith('r') ? 'right' : 'middle'
   const v = spec.anchor.startsWith('t') ? 'top' : spec.anchor.startsWith('b') ? 'bottom' : 'middle'
+  // A negative offset reaches out beyond the edge (over a frame round the map).
+  const fromSide = (value: number, side: 'left' | 'right' | 'top' | 'bottom') =>
+    t(value < 0 ? 'layout.pinned.beyondSide' : 'layout.pinned.fromSide', { value: mm(Math.abs(value)), side: t(`layout.pinned.${side}`) })
   const across = spec.stretch
     ? t('layout.pinned.across', { left: mm(spec.stretch[0]), right: mm(spec.stretch[1]) })
     : h === 'middle'
@@ -166,17 +171,19 @@ export function pinnedText(spec: PageElementSpec, t: TFunction): string {
             value: mm(Math.abs(spec.offset[0])),
             side: t(spec.offset[0] > 0 ? 'layout.pinned.right' : 'layout.pinned.left'),
           })
-      : t('layout.pinned.fromSide', { value: mm(spec.offset[0]), side: t(`layout.pinned.${h}`) })
-  const down =
-    v === 'middle'
+      : fromSide(spec.offset[0], h)
+  const down = spec.stretchY
+    ? t('layout.pinned.down', { top: mm(spec.stretchY[0]), bottom: mm(spec.stretchY[1]) })
+    : v === 'middle'
       ? spec.offset[1] === 0
         ? t('layout.pinned.centredV')
         : t('layout.pinned.fromCentreV', {
             value: mm(Math.abs(spec.offset[1])),
             side: t(spec.offset[1] > 0 ? 'layout.pinned.below' : 'layout.pinned.above'),
           })
-      : t('layout.pinned.fromSide', { value: mm(spec.offset[1]), side: t(`layout.pinned.${v}`) })
-  return `${across}, ${down}`
+      : fromSide(spec.offset[1], v)
+  const where = `${across}, ${down}`
+  return spec.pinTo === 'map' ? t('layout.pinned.ofMap', { where }) : where
 }
 
 /** The settings the course prints with in `doc` after an edit (a course's first override stores them). */

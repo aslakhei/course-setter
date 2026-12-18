@@ -12,15 +12,20 @@ import {
   type EventDoc,
   FIELDS,
   MAX_MAP_BANDS,
+  MAX_MAP_ECHOES,
+  type MapEcho,
   mapNodes,
   NORTH_ARROW_STYLES,
   type PageElementSpec,
   type PlacedElement,
   type Point,
   type PrintSettings,
+  pinSpecTo,
   removeLayoutElement,
   SHAPES,
   setMapAreaBands,
+  setMapAreaEchoes,
+  setMapAreaPadding,
   setMapAreaRadius,
   setMapAreaStroke,
   specForBox,
@@ -61,6 +66,8 @@ export type LayoutPropertiesProps = {
   settings: PrintSettings
   /** Page width and height, mm. */
   size: Point
+  /** The shown page's map area (page mm, y up): what elements pinned to the map are pinned to. */
+  mapArea: Bounds
   /** The elements as placed on the shown page (their boxes). */
   placed: PlacedElement[]
   appliesTo: AppliesTo
@@ -230,7 +237,8 @@ function Check({
 }
 
 export function LayoutProperties(props: LayoutPropertiesProps) {
-  const { doc, course, settings, size, placed, appliesTo, selected, onEdit } = props
+  const { doc, course, settings, size, mapArea: shownMapArea, placed, appliesTo, selected, onEdit } = props
+  const frames = { size, mapArea: shownMapArea }
   const { t } = useTranslation()
   const textRef = useRef<HTMLTextAreaElement>(null)
   const shared = !settings.ownLayout
@@ -338,7 +346,9 @@ export function LayoutProperties(props: LayoutPropertiesProps) {
     const radius = mapArea?.radius ?? 0
     const stroke = mapArea?.stroke
     const bands = mapArea?.bands ?? []
+    const echoes = mapArea?.echoes ?? []
     const setBands = (next: { color: string; width: number }[]) => onEdit(setMapAreaBands(doc, course.id, settings, next))
+    const setEchoes = (next: MapEcho[]) => onEdit(setMapAreaEchoes(doc, course.id, settings, next))
     return frame(
       <>
         <h2 className="m-0 text-[15px] font-semibold">{t('layout.map')}</h2>
@@ -378,8 +388,76 @@ export function LayoutProperties(props: LayoutPropertiesProps) {
                 onCommit={width => onEdit(setMapAreaStroke(doc, course.id, settings, { ...stroke, width }))}
               />
             </Field>
+            <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+              <legend className="mb-1 p-0 text-[13px] font-semibold">{t('layout.mapEchoes')}</legend>
+              <span className="text-xs text-muted">{t('layout.mapEchoesHelp')}</span>
+              {echoes.map((echo, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: copies have no ids; their place is what they are
+                <div key={i} className="flex flex-wrap items-end gap-2 border-l-2 border-line-soft pl-2">
+                  <ColorField
+                    id={`layout-map-echo-${i}`}
+                    label={t('layout.mapEcho', { number: i + 1 })}
+                    value={echo.color}
+                    onChange={color => setEchoes(echoes.map((e, j) => (j === i ? { ...e, color } : e)))}
+                  />
+                  <Field label={t('layout.mapEchoShift')} htmlFor={`layout-map-echo-shift-${i}`}>
+                    <CommitNumber
+                      id={`layout-map-echo-shift-${i}`}
+                      value={echo.shift}
+                      min={0.2}
+                      max={20}
+                      step={0.1}
+                      onCommit={shift => setEchoes(echoes.map((e, j) => (j === i ? { ...e, shift } : e)))}
+                    />
+                  </Field>
+                  <Field label={t('layout.opacity')} htmlFor={`layout-map-echo-opacity-${i}`}>
+                    <CommitNumber
+                      id={`layout-map-echo-opacity-${i}`}
+                      value={Math.round((echo.opacity ?? 1) * 100)}
+                      min={0}
+                      max={100}
+                      step={5}
+                      onCommit={percent =>
+                        setEchoes(
+                          echoes.map((e, j) => {
+                            if (j !== i) return e
+                            const { opacity: _old, ...rest } = e
+                            return percent < 100 ? { ...rest, opacity: percent / 100 } : rest
+                          }),
+                        )
+                      }
+                    />
+                  </Field>
+                  <Button size="sm" onClick={() => setEchoes(echoes.filter((_, j) => j !== i))}>
+                    {t('layout.mapBandRemove')}
+                  </Button>
+                </div>
+              ))}
+              {echoes.length < MAX_MAP_ECHOES && (
+                <Button
+                  size="sm"
+                  className="self-start"
+                  onClick={() => setEchoes([...echoes, { color: stroke.color, shift: 3 * (echoes.length + 1), opacity: 0.4 }])}
+                >
+                  {t('layout.mapEchoAdd')}
+                </Button>
+              )}
+            </fieldset>
           </>
         )}
+        <Field label={t('layout.mapPadding')} htmlFor="layout-map-padding">
+          <span className="flex items-center gap-1.5 text-[13px]">
+            <CommitNumber
+              id="layout-map-padding"
+              value={mapArea?.padding ?? 0}
+              min={0}
+              max={30}
+              step={0.5}
+              onCommit={v => onEdit(setMapAreaPadding(doc, course.id, settings, v))}
+            />
+            {t('layout.mm', { value: '' }).trim()}
+          </span>
+        </Field>
         <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
           <legend className="mb-1 p-0 text-[13px] font-semibold">{t('layout.mapBands')}</legend>
           <span className="text-xs text-muted">{t('layout.mapBandsHelp')}</span>
@@ -431,7 +509,7 @@ export function LayoutProperties(props: LayoutPropertiesProps) {
         many.map(m => m.box),
         how,
       )
-      const specs = many.filter(m => !m.spec.locked).map(m => specForBox(m.spec, boxes[many.indexOf(m)] ?? m.box, size))
+      const specs = many.filter(m => !m.spec.locked).map(m => specForBox(m.spec, boxes[many.indexOf(m)] ?? m.box, frames))
       onEdit(placeMany(doc, course, settings, appliesTo, specs))
     }
     return frame(
@@ -798,7 +876,7 @@ export function LayoutProperties(props: LayoutPropertiesProps) {
                     aria-label={t(`layout.anchors.${a}`)}
                     checked={spec.anchor === a}
                     disabled={courseOnly || !box}
-                    onChange={() => box && update(e => specForBox(e, box, size, a))}
+                    onChange={() => box && update(e => specForBox(e, box, frames, a))}
                   />
                 </label>
               ))}
@@ -826,7 +904,7 @@ export function LayoutProperties(props: LayoutPropertiesProps) {
               value={spec.kind === 'text' && box ? box.maxY - box.minY : spec.size[1]}
               min={0.5}
               max={1000}
-              disabled={spec.kind === 'text'}
+              disabled={spec.kind === 'text' || Boolean(spec.stretchY)}
               onCommit={h => place({ ...spec, size: [spec.size[0], h] })}
             />
           </Field>
@@ -842,6 +920,28 @@ export function LayoutProperties(props: LayoutPropertiesProps) {
               return { ...rest, stretch: [Math.max(0, box?.minX ?? 0), Math.max(0, size[0] - (box?.maxX ?? size[0]))] } as PageElementSpec
             })
           }
+        />
+        {spec.kind !== 'text' && (
+          <Check
+            label={t('layout.stretchY')}
+            checked={Boolean(spec.stretchY)}
+            disabled={courseOnly || !box}
+            onChange={on =>
+              box &&
+              update(e => {
+                const { stretchY: _old, ...rest } = e
+                if (!on) return { ...rest, size: [e.size[0], box.maxY - box.minY] } as PageElementSpec
+                // Its insets now, from the edges of what it is pinned to.
+                return specForBox({ ...rest, stretchY: [0, 0] } as PageElementSpec, box, frames)
+              })
+            }
+          />
+        )}
+        <Check
+          label={t('layout.pinToMap')}
+          checked={spec.pinTo === 'map'}
+          disabled={courseOnly || !box}
+          onChange={on => box && update(e => pinSpecTo(e, box, frames, on ? 'map' : 'page'))}
         />
         <Check
           label={t('layout.pushMap')}
