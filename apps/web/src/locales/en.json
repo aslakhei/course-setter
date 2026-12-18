@@ -620,7 +620,7 @@
       "account": "You can download what is stored about you, or delete your account, on <strong>Your account</strong> in the menu under your picture.",
       "level": {
         "title": "Simple or Advanced",
-        "body": "The editor starts <strong>Simple</strong>: start, controls, finish, descriptions and printing with a ready-made layout. Switch to <strong>Advanced</strong> at the top of the editor, or on <strong>Your account</strong>, for special symbols, bends, page layouts of your own and course data for Livelox. Switching never deletes anything: what was made in Advanced stays on the map and in print."
+        "body": "The editor starts <strong>Simple</strong>: start, controls, finish, descriptions and printing with a ready-made layout, its title, date and a note filled in under <strong>Layout</strong>. Switch to <strong>Advanced</strong> at the top of the editor, or on <strong>Your account</strong>, for special symbols, bends, page layouts of your own and course data for Livelox. Switching never deletes anything: what was made in Advanced stays on the map and in print."
       }
     },
     "signIn": "Sign in",
@@ -731,7 +731,8 @@
       "mapper": "Mapper",
       "mapYear": "Map year",
       "club": "Club",
-      "setter": "Setter"
+      "setter": "Setter",
+      "note": "Note"
     },
     "font": "Font",
     "fonts": {
@@ -1023,5 +1024,12 @@
       "selectAll": "Drag a control to move it; click to select. Arrow keys move the selection, Delete removes it from the event."
     },
     "saveFailed": "Not saved. Try again."
+  },
+  "pageTexts": {
+    "heading": "Texts on the page",
+    "title": "Title",
+    "date": "Date",
+    "note": "Note",
+    "help": "The title and date are the event's. Course, length, climb, scale and contour come from each course."
   }
 }

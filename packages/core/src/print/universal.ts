@@ -11,9 +11,26 @@ export type UniversalTemplateId = 'summit' | 'rail' | 'mat' | 'card' | 'brackets
 /** A template and its layout for a club with `colours` colours (1–3); `club`: made in the club's colours. */
 export type UniversalTemplate = { id: UniversalTemplateId; club: boolean; layout: (colours: number) => PrintLayout }
 
-/** The template's layout for the club: made for as many colours as it has. */
-export const universalLayout = (template: UniversalTemplate, branding: Branding): PrintLayout =>
-  template.layout(clubColours(branding).length)
+/** The note ({note}) in the map's bottom-left corner on a white box: nothing when the event has none. */
+const NOTE: PageElementSpec = {
+  id: 'note',
+  kind: 'text',
+  anchor: 'bl',
+  pinTo: 'map',
+  offset: [5, 5],
+  size: [110, 1],
+  text: '{note}',
+  font: 'sans-bold',
+  sizePt: 9,
+  color: '#111111',
+  backing: { padding: 1.5 },
+}
+
+/** The template's layout for the club: made for as many colours as it has, with the note on top. */
+export const universalLayout = (template: UniversalTemplate, branding: Branding): PrintLayout => {
+  const layout = template.layout(clubColours(branding).length)
+  return { ...layout, elements: [...layout.elements, NOTE] }
+}
 
 const COLOURS = [TOKENS.colour, TOKENS.colour2, TOKENS.colour3] as const
 const BLACK = '#111111'

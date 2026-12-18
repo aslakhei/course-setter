@@ -34,6 +34,7 @@ export const FIELDS = [
   'mapYear',
   'club',
   'setter',
+  'note',
 ] as const
 export type Field = (typeof FIELDS)[number]
 
@@ -65,6 +66,7 @@ export function fieldValues(doc: EventDoc, course: Course, title: string, contex
     mapYear: map.year == null ? '' : String(map.year),
     club: context.clubName ?? '',
     setter: context.setter ?? '',
+    note: doc.printNote ?? '',
   }
 }
 
@@ -244,7 +246,9 @@ export function composeLayout(
     const height = text ? text.height : ownHeight
     const box = elementBox(spec, frame, width, height)
     const primitives = drawElement(spec, box, values, course.printScale)
-    const pad = spec.backing?.padding
+    // A text with nothing to print (its fields all empty) has no white box and keeps no map clear.
+    const blank = text !== null && !text.lines.some(l => l.text !== '')
+    const pad = blank ? undefined : spec.backing?.padding
     // A text's white box hugs its lines (not its whole width), covering no more map than it must.
     const printed = text?.lines.filter(l => l.width > 0) ?? []
     const behind =
@@ -276,7 +280,7 @@ export function composeLayout(
     if (spec.pinTo === 'map') continue
     const { placed, outer } = place(spec, pageFrame(size))
     onPage.set(spec, placed)
-    if (!spec.pushMap) continue
+    if (!spec.pushMap || (spec.kind === 'text' && placed.primitives.length === 0)) continue
     const tall = outer.maxY - outer.minY > outer.maxX - outer.minX
     if (tall && (outer.minX + outer.maxX) / 2 < size[0] / 2) area.minX = Math.max(area.minX, outer.maxX)
     else if (tall) area.maxX = Math.min(area.maxX, outer.minX)

@@ -186,6 +186,9 @@ const allControls = z.object({
   print: printSettings.optional(),
 })
 
+/** How long a printed note may be. */
+export const PRINT_NOTE_MAX = 300
+
 export const eventDocSchema = z
   .object({
     schemaVersion: z.literal(SCHEMA_VERSION),
@@ -200,6 +203,8 @@ export const eventDocSchema = z
     print: sharedPrint.optional(),
     /** A thin white outline round the control numbers on every course (absent: none). */
     numberOutline: z.boolean().optional(),
+    /** A note printed where the layout has {note}: water, parking, when it gets dark (absent: none). */
+    printNote: z.string().max(PRINT_NOTE_MAX).optional(),
   })
   .superRefine((doc, ctx) => {
     const ids = new Set<string>()

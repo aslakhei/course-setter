@@ -197,6 +197,8 @@ export type LayoutPanelProps = {
   tab: LayoutTab
   onTab: (tab: LayoutTab) => void
   onOpenTemplates: () => void
+  /** The texts on the page (title, date, note), under the layers. */
+  texts: ReactNode
 }
 
 function IconButton({ label, pressed, onClick, children }: { label: string; pressed?: boolean; onClick: () => void; children: ReactNode }) {
@@ -387,7 +389,14 @@ export function LayoutPanel(props: LayoutPanelProps) {
         value={props.tab}
         onChange={props.onTab}
       >
-        {props.tab === 'layers' ? layers : props.properties}
+        {props.tab === 'layers' ? (
+          <>
+            {layers}
+            <div className="border-t border-line-soft">{props.texts}</div>
+          </>
+        ) : (
+          props.properties
+        )}
       </PanelTabs>
       <PanelFooter>
         <Button onClick={props.onOpenTemplates}>{t('templates.button')}</Button>
@@ -411,10 +420,13 @@ export function SimpleLayoutPanel({
   picker,
   note,
   keepsOwn,
+  texts,
   onOpenTemplates,
 }: {
   picker: ReactNode
   note: ReactNode
+  /** The texts on the page (title, date, note). */
+  texts: ReactNode
   /** The shown course's name when it has a layout of its own (made in Advanced), which a template leaves alone. */
   keepsOwn: string | null
   onOpenTemplates: () => void
@@ -437,13 +449,12 @@ export function SimpleLayoutPanel({
               {t('level.layout.ownKept', { course: keepsOwn })}
             </p>
           )}
+          <Button variant="primary" onClick={onOpenTemplates}>
+            {t('level.layout.choose')}
+          </Button>
         </section>
+        <div className="border-t border-line-soft">{texts}</div>
       </PanelBody>
-      <PanelFooter>
-        <Button variant="primary" size="lg" onClick={onOpenTemplates}>
-          {t('level.layout.choose')}
-        </Button>
-      </PanelFooter>
     </>
   )
 }
