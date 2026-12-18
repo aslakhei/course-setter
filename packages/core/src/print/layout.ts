@@ -192,11 +192,28 @@ export function defaultPrintSettings(doc: EventDoc, course: Course, title: strin
   return { ...settings, layout: [{ kind: 'descriptions', at: bestCorner(doc, course, title, settings) }] }
 }
 
-/** The top-left corner (page mm, y down) of the corner of the map area that hides the least of the course. */
+/**
+ * The top-left corner (page mm, y down) of the corner of the map area that hides the least of the course,
+ * and of those the least of the layout's texts and images.
+ */
 function bestCorner(doc: EventDoc, course: Course, title: string, settings: PrintSettings): Point {
   const size = pageSize(settings.paper, settings.orientation)
-  const area = freeArea(doc, course, title, settings)
+  const composed = composeLayout(doc, course, title, settings, size)
+  const area = composed.mapArea
   const sheet = sheetOf(doc, course, title)
+  // What the layout prints over the map that the sheet should not hide: its texts and images.
+  const printed = composed.elements.flatMap(e => {
+    const b = e.kind === 'text' || e.kind === 'image' ? primitivesBounds(e.primitives) : null
+    return b ? [b] : []
+  })
+  const overlap = (box: Bounds) =>
+    printed.reduce(
+      (sum, b) =>
+        sum +
+        Math.max(0, Math.min(box.maxX, b.maxX) - Math.max(box.minX, b.minX)) *
+          Math.max(0, Math.min(box.maxY, b.maxY) - Math.max(box.minY, b.minY)),
+      0,
+    )
   const toPage = groundToPage(settings.center, area, course.printScale)
   const offset = toPage([0, 0])
   const onPage = transformPrimitives([...courseDrawing(doc, course), ...specialsDrawing(doc, course.id, course.printScale)], 1, offset)
@@ -207,12 +224,14 @@ function bestCorner(doc: EventDoc, course: Course, title: string, settings: Prin
     [area.minX, area.minY + h],
     [area.maxX - w, area.minY + h],
   ]
+  // The least of the course first; between corners that hide as much of it, the least of the layout's texts and images.
   let best = corners[0] as Point
-  let least = Number.POSITIVE_INFINITY
+  let least = [Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY]
   for (const [x, top] of corners) {
-    const n = covered(onPage, { minX: x, maxX: x + w, minY: top - h, maxY: top })
-    if (n < least) {
-      least = n
+    const box = { minX: x, maxX: x + w, minY: top - h, maxY: top }
+    const score = [covered(onPage, box), overlap(box)] as const
+    if (score[0] < (least[0] as number) || (score[0] === least[0] && score[1] < (least[1] as number))) {
+      least = [...score]
       best = [x, top]
     }
   }

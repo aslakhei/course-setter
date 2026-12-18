@@ -77,6 +77,7 @@ import {
 } from '../editor/layout.ts'
 import { advancedContent, allowedSelection, bendsLocked, isLocked, toolAllowed } from '../editor/level.ts'
 import type { MapView, ViewRequest } from '../editor/mapView.ts'
+import { PageTexts } from '../editor/PageTexts.tsx'
 import { type LayoutEditing, PrintMap } from '../editor/PrintMap.tsx'
 import { PrintBar, PrintPanel } from '../editor/PrintView.tsx'
 import { ShortcutsDialog } from '../editor/ShortcutsDialog.tsx'
@@ -897,7 +898,13 @@ function Editor({
         </main>
         <EditorPanel mode={shownMode} onMode={setMode} canPrint={printCourse !== null}>
           {layoutMode && shownPage && simple ? (
-            <SimpleLayoutPanel picker={picker} note={note} keepsOwn={keepsOwn} onOpenTemplates={() => setTemplatesOpen(true)} />
+            <SimpleLayoutPanel
+              picker={picker}
+              note={note}
+              keepsOwn={keepsOwn}
+              texts={<PageTexts doc={doc} event={event} onEdit={next => edit(next)} />}
+              onOpenTemplates={() => setTemplatesOpen(true)}
+            />
           ) : layoutMode && shownPage ? (
             <LayoutPanel
               doc={doc}
@@ -915,6 +922,7 @@ function Editor({
               tab={layoutTab}
               onTab={setLayoutTab}
               onOpenTemplates={() => setTemplatesOpen(true)}
+              texts={<PageTexts doc={doc} event={event} onEdit={next => edit(next)} />}
               properties={
                 <LayoutProperties
                   doc={doc}

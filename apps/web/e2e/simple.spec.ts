@@ -231,6 +231,77 @@ test('a new user edits in Simple: the basics only, Advanced content shown, locke
   expect(now.controls.map(c => c.kind)).toEqual(['start', 'control', 'crossingPoint', 'finish'])
 })
 
+test('Simple layouts: pick a template, then fill in its title, date and note', async ({ browser }) => {
+  test.setTimeout(180_000)
+  const cy = await createUser('Cy Setter', 'simple')
+  users.push(cy)
+  const { clubId, mapVersionId } = await clubWithPdfMap(cy, 'Layout club', pdfMap(300, 200), 10000)
+  clubs.push(clubId)
+  const doc: EventDoc = {
+    schemaVersion: 1,
+    standard: 'isom',
+    controls: [
+      { id: 's', kind: 'start', code: null, position: [1100, 1000] },
+      { id: 'a', kind: 'control', code: 31, position: [1400, 1000] },
+      { id: 'f', kind: 'finish', code: null, position: [1900, 1000] },
+    ],
+    courses: [{ id: 'K', name: 'Long', controls: ['s', 'a', 'f'], printScale: 10000, bends: {}, numberPositions: {} }],
+    specials: [],
+  }
+  const created = await admin
+    .from('events')
+    .insert({ club_id: clubId, name: 'Night', map_version_id: mapVersionId, doc, created_by: cy.id })
+    .select('id')
+    .single()
+  if (created.error) throw created.error
+  const eventId = created.data.id
+  await admin.from('event_revisions').insert({ event_id: eventId, revision: 1, doc })
+
+  const page = await pageFor(browser, cy)
+  await page.setViewportSize({ width: 1500, height: 950 })
+  await page.goto(`/clubs/${clubId}/events/${eventId}?mode=layout`)
+  const layout = page.getByRole('complementary', { name: 'Layout' })
+
+  // A template for every course, chosen in the gallery.
+  await layout.getByRole('button', { name: 'Choose a layout' }).click()
+  const gallery = page.getByRole('dialog', { name: 'Templates' })
+  await gallery.getByRole('button', { name: /^Ribbons/ }).click()
+  await gallery.getByRole('button', { name: 'Use this template' }).click()
+  await expect(gallery).toHaveCount(0)
+  await waitSaved(page)
+  const applied = await saved(eventId)
+  expect(applied.printLayout?.mapArea?.bands?.length).toBeGreaterThan(0)
+  expect(applied.printLayout?.elements.some(e => e.kind === 'text' && e.text === '{note}')).toBe(true)
+
+  // Its texts in the short form under it: the title and date are the event's, the note the document's.
+  const texts = layout.getByRole('region', { name: 'Texts on the page' })
+  await expect(texts.getByLabel('Title')).toHaveValue('Night')
+  await texts.getByLabel('Title').fill('Autumn cup, round 3')
+  await texts.getByLabel('Title').press('Enter')
+  await texts.getByLabel('Date').fill('2026-12-24')
+  await texts.getByLabel('Note').fill('Water at control 4. Bring a headlamp.')
+  await texts.getByLabel('Note').blur()
+  await waitSaved(page)
+  expect((await saved(eventId)).printNote).toBe('Water at control 4. Bring a headlamp.')
+  await expect
+    .poll(async () => (await admin.from('events').select('name, event_date').eq('id', eventId).single()).data)
+    .toEqual({ name: 'Autumn cup, round 3', event_date: '2026-12-24' })
+  // The editor's header follows the new title at once.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Autumn cup, round 3')
+
+  // A blank title is not taken; after a reload the form shows what was saved.
+  await texts.getByLabel('Title').fill('  ')
+  await texts.getByLabel('Title').press('Enter')
+  await expect(texts.getByLabel('Title')).toHaveValue('Autumn cup, round 3')
+  await page.reload()
+  await expect(texts.getByLabel('Title')).toHaveValue('Autumn cup, round 3')
+  await expect(texts.getByLabel('Date')).toHaveValue('2026-12-24')
+  await expect(texts.getByLabel('Note')).toHaveValue('Water at control 4. Bring a headlamp.')
+
+  const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).include('aside').analyze()
+  expect(result.violations.map(v => v.id)).toEqual([])
+})
+
 test('the account page switches the editor level', async ({ browser }) => {
   const bo = await createUser('Bo Member', 'simple')
   users.push(bo)

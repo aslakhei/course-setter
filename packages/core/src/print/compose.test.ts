@@ -1,7 +1,7 @@
 import { createCanvas } from '@napi-rs/canvas'
 import jsQR from 'jsqr'
 import { describe, expect, it } from 'vitest'
-import { addControl, addCourse, insertCourseControl, updateCourse } from '../course/commands.ts'
+import { addControl, addCourse, insertCourseControl, setPrintNote, updateCourse } from '../course/commands.ts'
 import {
   ALL_CONTROLS,
   courseById,
@@ -9,6 +9,7 @@ import {
   emptyDoc,
   eventDocSchema,
   type Point,
+  PRINT_NOTE_MAX,
   type PrintSettings,
   parseDoc,
 } from '../course/doc.ts'
@@ -79,6 +80,17 @@ describe('fields', () => {
     // Lines and parts without fields stay, and so does a part with one field filled in.
     expect(fillFields('Hello\n\nTrail · {course} {climb}', values)).toBe('Hello\n\nTrail · Long ')
     expect(fillFields('{scale} · Contour {contour}', fieldValues(doc, courseById(doc, 'K'), 'x', CONTEXT))).toBe('1:10 000 · Contour 5 m')
+  })
+
+  it('prints the event’s note, set (trimmed, at most so long) or removed with a command', () => {
+    let doc = setPrintNote(kilometre(), '  Water at 4. Headlamps after four.  ')
+    expect(doc.printNote).toBe('Water at 4. Headlamps after four.')
+    expect(fieldValues(doc, courseById(doc, 'K'), 'x').note).toBe('Water at 4. Headlamps after four.')
+    expect(eventDocSchema.safeParse(doc).success).toBe(true)
+    expect(setPrintNote(doc, 'x'.repeat(PRINT_NOTE_MAX + 50)).printNote).toHaveLength(PRINT_NOTE_MAX)
+    doc = setPrintNote(doc, '   ')
+    expect(doc.printNote).toBeUndefined()
+    expect(fieldValues(doc, courseById(doc, 'K'), 'x').note).toBe('')
   })
 
   it('counts every control and gives no length on the all-controls page', () => {
@@ -180,6 +192,35 @@ describe('printPage with a layout', () => {
     expect(printPage(doc, course, 'x', dragged).descriptions?.box.maxY).toBeLessThanOrEqual(267 + 1e-9)
   })
 
+  it("puts the description sheet in a corner clear of the layout's texts when the course leaves it the choice", () => {
+    const title: PageElementSpec = {
+      id: 't',
+      kind: 'text',
+      pinTo: 'map',
+      anchor: 'tl',
+      offset: [4, 4],
+      size: [80, 1],
+      text: '{event}',
+      font: 'display-bold',
+      sizePt: 20,
+      color: '#000000',
+    }
+    const plain = kilometre()
+    const withTitle = kilometre({ elements: [title] })
+    // Without the title the first corner, the top left; with it, another that hides no more of the course.
+    expect(defaultPrintSettings(plain, courseById(plain, 'K'), 'Club night').layout[0]?.at[0]).toBeLessThan(20)
+    const page = printPage(
+      withTitle,
+      courseById(withTitle, 'K'),
+      'Club night',
+      defaultPrintSettings(withTitle, courseById(withTitle, 'K'), 'Club night'),
+    )
+    const sheet = page.descriptions?.box
+    const ink = page.elements[0]?.box
+    if (!sheet || !ink) throw new Error('no sheet or title')
+    expect(sheet.maxX <= ink.minX || ink.maxX <= sheet.minX || sheet.maxY <= ink.minY || ink.maxY <= sheet.minY).toBe(true)
+  })
+
   it('rounds the map area corners when the layout says so', () => {
     const doc = kilometre({ elements: [], mapArea: { radius: 8 } })
     const page = printPage(doc, courseById(doc, 'K'), 'x', settings())
@@ -271,6 +312,30 @@ describe('printPage with a layout', () => {
     // Without a line there is nothing to copy.
     const bare = kilometre({ elements: [], mapArea: { echoes: [{ color: '#0b62a4', shift: 3 }] } })
     expect(printPage(bare, courseById(bare, 'K'), 'x', settings()).mapOutline).toEqual([])
+  })
+
+  it('draws nothing for a text with nothing to print: no white box, and the map is not kept clear of it', () => {
+    const note: PageElementSpec = {
+      id: 'note',
+      kind: 'text',
+      anchor: 'bl',
+      offset: [8, 8],
+      size: [100, 1],
+      text: '{note}',
+      font: 'sans-bold',
+      sizePt: 9,
+      color: '#000000',
+      backing: { padding: 1.5 },
+      pushMap: true,
+    }
+    const blank = kilometre({ elements: [note] })
+    const page = printPage(blank, courseById(blank, 'K'), 'x', settings())
+    expect(page.elements[0]?.primitives).toEqual([])
+    expect(page.mapArea.minY).toBe(5)
+    const noted = setPrintNote(blank, 'Water at 4')
+    const shown = printPage(noted, courseById(noted, 'K'), 'x', settings())
+    expect(shown.elements[0]?.primitives[0]).toMatchObject({ type: 'path', filled: true, color: '#ffffff' })
+    expect(shown.mapArea.minY).toBeGreaterThan(8)
   })
 
   it('prints old documents (no layout) as before', () => {

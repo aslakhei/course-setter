@@ -172,6 +172,37 @@ export function useRenameEvent(clubId: string, eventId: string) {
   })
 }
 
+/**
+ * Change the event's name or date (what prints for {event} and {date}). The open editor's copy of the
+ * event takes the change at once; its document and revision stay as they are.
+ */
+export function useUpdateEventDetails(clubId: string, eventId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (change: { name?: string; date?: string | null }) => {
+      const row = {
+        ...(change.name !== undefined ? { name: change.name.trim() } : {}),
+        ...(change.date !== undefined ? { event_date: change.date } : {}),
+      }
+      const { error } = await supabase.from('events').update(row).eq('id', eventId)
+      if (error) throw new ApiError(error)
+      return change
+    },
+    onSuccess: change => {
+      queryClient.setQueryData<EventDetail | null>(eventKeys.detail(eventId), old =>
+        old
+          ? {
+              ...old,
+              ...(change.name !== undefined ? { name: change.name.trim() } : {}),
+              ...(change.date !== undefined ? { date: change.date } : {}),
+            }
+          : old,
+      )
+      return queryClient.invalidateQueries({ queryKey: eventKeys.list(clubId) })
+    },
+  })
+}
+
 function conflictFrom(error: PostgrestError): SaveConflict | null {
   if (error.hint !== 'conflict') return null
   try {

@@ -142,7 +142,7 @@ describe('the universal templates', () => {
   /** The page of course A with the template, for an event with a long-ish name and a climb. */
   const pageWith = (layout: PrintLayout, paper: 'A4' | 'A3', orientation: 'portrait' | 'landscape') => {
     let doc = updateCourse(event(), 'A', { name: 'H21 Elite', climb: 210 })
-    doc = { ...doc, printLayout: layout }
+    doc = { ...doc, printLayout: layout, printNote: 'Water at control 4. Bring a headlamp, it gets dark at four.' }
     return printPage(doc, courseById(doc, 'A'), 'Autumn cup, round 3', { ...settings, paper, orientation }, context)
   }
   const inkOf = (e: PlacedElement) => primitivesBounds(e.primitives.filter(p => p.type === 'textLine'))
@@ -224,6 +224,24 @@ describe('the universal templates', () => {
             for (const z of boxes.slice(i + 1)) expect(apart(a.box, z.box), `${where}: ${a.id} and ${z.id}`).toBe(true)
           })
         }
+  })
+
+  it('print the note in the map’s bottom-left corner, and nothing without one', () => {
+    for (const t of UNIVERSAL_TEMPLATES) {
+      const layout = resolved(t, clubs[0] as Branding)
+      const page = pageWith(layout, 'A4', 'portrait')
+      const note = page.elements.at(-1)
+      expect(
+        note?.primitives.some(p => p.type === 'textLine' && p.text.startsWith('Water at control 4')),
+        t.id,
+      ).toBe(true)
+      expect(note?.box.minX, t.id).toBeCloseTo(page.mapArea.minX + 5, 6)
+      expect(note?.box.minY, t.id).toBeCloseTo(page.mapArea.minY + 5, 6)
+      let doc = updateCourse(event(), 'A', { name: 'H21 Elite' })
+      doc = { ...doc, printLayout: layout }
+      const bare = printPage(doc, courseById(doc, 'A'), 'Autumn cup', settings, context)
+      expect(bare.elements.at(-1)?.primitives, t.id).toEqual([])
+    }
   })
 
   it('show sponsors along the foot only when the club has them', () => {

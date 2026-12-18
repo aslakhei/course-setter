@@ -84,7 +84,7 @@ export type LayoutPropertiesProps = {
 }
 
 /** A text field or area that keeps what is typed and saves it on blur or Enter (Ctrl+Enter in an area). */
-function CommitText({
+export function CommitText({
   id,
   value,
   onCommit,
@@ -200,7 +200,7 @@ function ColorField({ id, label, value, onChange }: { id: string; label: string;
   )
 }
 
-function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: ReactNode }) {
+export function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor={htmlFor} className="text-xs font-semibold text-body">

@@ -14,6 +14,7 @@ import {
   type EventDoc,
   legKey,
   type Point,
+  PRINT_NOTE_MAX,
   type PrintSettings,
   pointsFit,
   SPECIAL_GEOMETRY,
@@ -207,6 +208,13 @@ export function setLegBends(doc: EventDoc, courseId: string, from: string, to: s
 }
 
 /** Turn the white outline round the control numbers on or off, for every course. */
+/** The note printed where the layout has {note}; blank removes it. */
+export function setPrintNote(doc: EventDoc, note: string): EventDoc {
+  const { printNote: _old, ...rest } = doc
+  const text = note.trim().slice(0, PRINT_NOTE_MAX)
+  return text ? { ...rest, printNote: text } : rest
+}
+
 export function setNumberOutline(doc: EventDoc, on: boolean): EventDoc {
   const { numberOutline: _old, ...rest } = doc
   return on ? { ...rest, numberOutline: true } : rest

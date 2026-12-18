@@ -597,11 +597,11 @@ const layoutElementsSheet = (): Sheet => {
 
 /**
  * Every universal template on A4 portrait and A3 landscape, with a logo, three club colours and three
- * sponsors (and the ones made for the club's colours with one and two of them too): the page's edge, the map area (beige), its outline and the elements, at a quarter of their size.
+ * sponsors and a note (and the ones made for the club's colours with one and two of them too): the page's edge, the map area (beige), its outline and the elements, at a quarter of their size.
  */
 const layoutTemplatesSheet = (): Sheet => {
   let doc = testEvent()
-  doc = updateCourse(doc, 'A', { printScale: 10000, climb: 85 })
+  doc = { ...updateCourse(doc, 'A', { printScale: 10000, climb: 85 }), printNote: 'Water at control 4. Headlamps after four.' }
   const branding = { logo: 'logo', colour: '#1f5a3a', colour2: '#d9b44a', colour3: '#c8102e', sponsors: ['s1', 's2', 's3'] }
   const fewer = [
     { ...branding, colour2: null, colour3: null },
