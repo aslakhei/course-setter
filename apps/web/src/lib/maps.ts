@@ -1,11 +1,20 @@
 // Data access for maps and map versions. Admins see every version (also while uploading, processing or
 // failed); members only ready ones. Uploads go straight from the browser to Storage, framed by the
 // start_map_upload / finish_map_upload functions (see migration create_maps).
-import type { Georef, PlacedVersion, Placement, Similarity, TileGrid } from '@course-setter/core'
+import {
+  type Georef,
+  type LonLat,
+  type PlacedVersion,
+  type Placement,
+  placedOutline,
+  type Similarity,
+  type TileGrid,
+  versionPlacement,
+} from '@course-setter/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { PMTiles } from 'pmtiles'
 import { ApiError } from './api.ts'
-import type { Database } from './database.types.ts'
+import type { Database, Json } from './database.types.ts'
 import { eventKeys } from './events.ts'
 import { supabase } from './supabase.ts'
 
@@ -39,6 +48,10 @@ export type MapVersionDetail = MapVersionSummary &
     tilesPath: string | null
     tiles: TileGrid | null
     transform: Similarity | null
+    /** Placed by hand (null: not), and when. */
+    placement: Placement | null
+    placedAt: string | null
+    georef: Georef | null
   }
 
 /** 50 MB: the Supabase free plan's limit per file (also set on the bucket). */
@@ -55,6 +68,7 @@ export const mapKeys = {
   version: (versionId: string) => ['map-version', versionId] as const,
   tilesUrl: (path: string) => ['tiles-url', path] as const,
   thumbnail: (versionId: string) => ['map-thumbnail', versionId] as const,
+  placements: (clubId: string) => ['map-placements', clubId] as const,
 }
 
 const versionColumns =
@@ -135,7 +149,9 @@ export function useMapVersion(versionId: string | undefined) {
     queryFn: async (): Promise<MapVersionDetail | null> => {
       const { data, error } = await supabase
         .from('map_versions')
-        .select(`${versionColumns}, map_id, tiles_path, tiles, transform_from_previous, contour_interval, mapper, map_year`)
+        .select(
+          `${versionColumns}, map_id, tiles_path, tiles, transform_from_previous, contour_interval, mapper, map_year, placement, placed_at, georef`,
+        )
         .eq('id', versionId ?? '')
         .maybeSingle()
       if (error) throw new ApiError(error)
@@ -149,6 +165,9 @@ export function useMapVersion(versionId: string | undefined) {
         contourInterval: data.contour_interval === null ? null : Number(data.contour_interval),
         mapper: data.mapper,
         year: data.map_year,
+        placement: data.placement as Placement | null,
+        placedAt: data.placed_at,
+        georef: data.georef as Georef | null,
       }
     },
   })
@@ -268,11 +287,75 @@ export function useSaveAlignment(clubId: string) {
       const { error } = await supabase.rpc('set_map_version_alignment', { map_version_id: versionId, transform, rms_m: rms })
       if (error) throw new ApiError(error)
     },
-    onSuccess: (_data, { versionId }) =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: mapKeys.maps(clubId) }),
-        queryClient.invalidateQueries({ queryKey: mapKeys.version(versionId) }),
-      ]),
+    onSuccess: (_data, { versionId }) => afterPlacing(queryClient, clubId, versionId),
+  })
+}
+
+// Lining up or placing a version can change where every version of the map lies.
+const afterPlacing = (queryClient: ReturnType<typeof useQueryClient>, clubId: string, versionId: string) =>
+  Promise.all([
+    queryClient.invalidateQueries({ queryKey: mapKeys.maps(clubId) }),
+    queryClient.invalidateQueries({ queryKey: mapKeys.version(versionId) }),
+    queryClient.invalidateQueries({ queryKey: ['map-links'] }),
+    queryClient.invalidateQueries({ queryKey: mapKeys.placements(clubId) }),
+  ])
+
+/** Place a version by hand (admins), or take its hand placement away with null. */
+export function usePlaceVersion(clubId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ versionId, placement }: { versionId: string; placement: Placement | null }) => {
+      const { error } = await supabase.rpc('place_map_version', {
+        map_version_id: versionId,
+        // A hand placement keeps only what the database stores.
+        placement: (placement
+          ? { epsg: placement.epsg, transform: placement.transform, method: 'points', rms: placement.rms, points: placement.points }
+          : null) as Json,
+      })
+      if (error) throw new ApiError(error)
+    },
+    onSuccess: (_data, { versionId }) => afterPlacing(queryClient, clubId, versionId),
+  })
+}
+
+/** Where a map lies: its newest ready version's placement and outline. */
+export type MapPlace = { mapId: string; versionId: string; placement: Placement; outline: LonLat[] }
+
+/** Every placed map of the club, by map id (the newest ready version of each). */
+export function useClubPlacements(clubId: string) {
+  return useQuery({
+    queryKey: mapKeys.placements(clubId),
+    enabled: Boolean(clubId),
+    queryFn: async (): Promise<Map<string, MapPlace>> => {
+      const { data, error } = await supabase
+        .from('map_versions')
+        .select('id, map_id, version, status, previous_version_id, transform_from_previous, tiles, placement, georef')
+        .eq('club_id', clubId)
+      if (error) throw new ApiError(error)
+      const byMap = new Map<string, VersionWithLink[]>()
+      for (const v of data ?? []) {
+        const list = byMap.get(v.map_id) ?? []
+        list.push({
+          id: v.id,
+          version: v.version,
+          status: v.status,
+          previousVersionId: v.previous_version_id,
+          transform: v.transform_from_previous as Similarity | null,
+          tiles: v.tiles as TileGrid | null,
+          placement: v.placement as Placement | null,
+          georef: v.georef as Georef | null,
+        })
+        byMap.set(v.map_id, list)
+      }
+      const places = new Map<string, MapPlace>()
+      for (const [mapId, versions] of byMap) {
+        const newest = versions.filter(v => v.status === 'ready').sort((a, b) => b.version - a.version)[0]
+        const placement = newest?.tiles ? versionPlacement(versions, newest.id) : null
+        if (newest?.tiles && placement)
+          places.set(mapId, { mapId, versionId: newest.id, placement, outline: placedOutline(placement, newest.tiles.extent) })
+      }
+      return places
+    },
   })
 }
 

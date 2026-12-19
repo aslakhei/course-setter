@@ -18,6 +18,10 @@ export const MAP_LABEL_GROUND = 'rgba(255, 255, 255, 0.85)'
 export const MAP_DIM = 'rgba(42, 36, 48, 0.38)'
 /** The map's stand-in in small page previews. */
 export const MAP_BEIGE = '#f1ecdf'
+/** The club's maps drawn on a background map: the app's plum, so an outline never looks like a course. */
+export const MAP_OUTLINE = '#7a1a6c'
+export const MAP_OUTLINE_FILL = 'rgba(122, 26, 108, 0.1)'
+export const MAP_OUTLINE_FILL_SELECTED = 'rgba(122, 26, 108, 0.22)'
 /** Control description symbols and text. */
 export const DESCRIPTION_INK = '#1d1b20'
 

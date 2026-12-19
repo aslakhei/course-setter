@@ -49,7 +49,7 @@ export function placementFromGeoref(georef: Georef | null | undefined): Placemen
 export const MIN_PLACEMENT_POINTS = 3
 
 /** Fits a hand placement to matched points (at least two; the app asks for three). */
-export function fitPlacement(points: PlacementPoint[]): Placement & { residuals: number[] } {
+export function fitPlacement(points: PlacementPoint[]): Placement & { rms: number; residuals: number[] } {
   if (points.length < 2) throw new RangeError('At least two points are needed')
   const n = points.length
   const centre: LonLat = [points.reduce((s, p) => s + p.lonLat[0], 0) / n, points.reduce((s, p) => s + p.lonLat[1], 0) / n]
