@@ -17,6 +17,7 @@ import {
   fitImages,
   followsPage,
   followsSize,
+  frameToLonLat,
   layoutFor,
   moveControl,
   moveDocToVersion,
@@ -47,6 +48,7 @@ import {
   tokenizeLayout,
   transformBetween,
   updateWhiteArea,
+  versionPlacement,
 } from '@course-setter/core'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
@@ -232,10 +234,18 @@ function Editor({
   )
   // Worked out once per change: the defaults of a course without its own settings are a new object each time.
   const printSettings = useMemo(() => (printCourse ? settingsOf(printCourse) : null), [printCourse, settingsOf])
-  // The IOF XML file: positions in mm on the map, at the map's scale.
+  // The IOF XML file: positions in mm on the map, at the map's scale, and on the earth when the map is placed.
+  const links = useVersionLinks(version.mapId)
+  const placement = useMemo(() => (links.data ? versionPlacement(links.data, version.id) : null), [links.data, version.id])
   const courseData = useMemo(
-    () => ({ eventName: event.name, date: event.date, mapScale, extent: grid.extent }),
-    [event.name, event.date, mapScale, grid],
+    () => ({
+      eventName: event.name,
+      date: event.date,
+      mapScale,
+      extent: grid.extent,
+      toLonLat: placement ? frameToLonLat(placement) : null,
+    }),
+    [event.name, event.date, mapScale, grid, placement],
   )
   const printing = mode !== 'courses' && printCourse !== null && printSettings !== null
   const setPrint = (c: Course, settings: PrintSettings | null) => edit(setPrintSettings(doc, c.id, settings))
@@ -444,7 +454,6 @@ function Editor({
   }
 
   // A newer ready version of the map, and whether the courses can be moved to it.
-  const links = useVersionLinks(version.mapId)
   const newer = (links.data ?? []).filter(v => v.status === 'ready' && v.version > version.version).sort((a, b) => b.version - a.version)[0]
   const toNewer = newer && links.data ? transformBetween(links.data, version.id, newer.id) : null
   const [moveOpen, setMoveOpen] = useState(false)

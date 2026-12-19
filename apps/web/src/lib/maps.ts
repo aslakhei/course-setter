@@ -1,7 +1,7 @@
 // Data access for maps and map versions. Admins see every version (also while uploading, processing or
 // failed); members only ready ones. Uploads go straight from the browser to Storage, framed by the
 // start_map_upload / finish_map_upload functions (see migration create_maps).
-import type { Similarity, TileGrid, VersionLink } from '@course-setter/core'
+import type { Georef, PlacedVersion, Placement, Similarity, TileGrid } from '@course-setter/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { PMTiles } from 'pmtiles'
 import { ApiError } from './api.ts'
@@ -47,7 +47,7 @@ export const COMMON_SCALES = [4000, 5000, 7500, 10000, 15000] as const
 
 const SIGNED_URL_SECONDS = 60 * 60
 
-export type VersionWithLink = VersionLink & { version: number; status: VersionStatus; tiles: TileGrid | null }
+export type VersionWithLink = PlacedVersion & { status: VersionStatus; tiles: TileGrid | null }
 
 export const mapKeys = {
   links: (mapId: string) => ['map-links', mapId] as const,
@@ -293,7 +293,10 @@ export function useSetMapDetails() {
   })
 }
 
-/** Every version of a map with how it was lined up with the one before (for moving events). */
+/**
+ * Every version of a map with how it was lined up with the one before (for moving events) and where it
+ * lies on the earth (see versionPlacement).
+ */
 export function useVersionLinks(mapId: string | undefined) {
   return useQuery({
     queryKey: mapKeys.links(mapId ?? ''),
@@ -301,7 +304,7 @@ export function useVersionLinks(mapId: string | undefined) {
     queryFn: async (): Promise<VersionWithLink[]> => {
       const { data, error } = await supabase
         .from('map_versions')
-        .select('id, version, status, previous_version_id, transform_from_previous, tiles')
+        .select('id, version, status, previous_version_id, transform_from_previous, tiles, placement, georef')
         .eq('map_id', mapId ?? '')
       if (error) throw new ApiError(error)
       return (data ?? []).map(v => ({
@@ -311,6 +314,8 @@ export function useVersionLinks(mapId: string | undefined) {
         previousVersionId: v.previous_version_id,
         transform: v.transform_from_previous as Similarity | null,
         tiles: v.tiles as TileGrid | null,
+        placement: v.placement as Placement | null,
+        georef: v.georef as Georef | null,
       }))
     },
   })

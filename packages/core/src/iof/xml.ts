@@ -2,9 +2,11 @@
 // administration software read courses from. It follows Purple Pen's export: controls with their
 // position on the map in mm (the map frame's paper coordinates at the map's scale, y up), courses as
 // sequences of start, controls, crossing points and finish with their numbers and leg lengths.
-// Real-world positions (lat/lng) are not written yet.
+// When the map is placed on the earth, controls also get their longitude and latitude (Position).
 import { type Control, type Course, controlById, type EventDoc } from '../course/doc.ts'
 import { courseLength, legPath, pathLength, routeLength } from '../course/length.ts'
+import type { LonLat } from '../geo/crs.ts'
+import type { Point } from '../similarity.ts'
 import type { Extent } from '../tiles.ts'
 
 export type CourseDataOptions = {
@@ -17,6 +19,8 @@ export type CourseDataOptions = {
   extent: Extent
   createTime?: Date
   creator?: string
+  /** Map frame → longitude and latitude, when the map is placed (see versionPlacement). */
+  toLonLat?: ((point: Point) => LonLat) | null
 }
 
 export type CourseData = {
@@ -34,6 +38,9 @@ const xmlText = (text: string) =>
 
 /** mm with at most two decimals (0.01 mm on the map), as Purple Pen writes them. */
 const mm = (v: number) => String(Math.round(v * 100) / 100 + 0)
+
+/** Degrees with seven decimals (about a centimetre). */
+const degrees = (v: number) => String(Math.round(v * 1e7) / 1e7 + 0)
 
 /**
  * The id of every control in the file: its code for a control, STA1, FIN1, CP1 … for starts, finishes
@@ -89,9 +96,11 @@ function iofStops(doc: EventDoc, course: Course): Stop[] {
   return stops
 }
 
+const geoPosition = ([lng, lat]: LonLat) => `      <Position lng="${degrees(lng)}" lat="${degrees(lat)}" />`
+
 /** The event's courses as an IOF XML 3.0 CourseData document. */
 export function courseDataXml(doc: EventDoc, options: CourseDataOptions): CourseData {
-  const { eventName, date, mapScale, extent, createTime = new Date(), creator = 'Course-setter' } = options
+  const { eventName, date, mapScale, extent, createTime = new Date(), creator = 'Course-setter', toLonLat } = options
   const toMm = (metres: number) => (metres * 1000) / mapScale
   const ids = controlIds(doc)
   const lines: string[] = [
@@ -115,6 +124,7 @@ export function courseDataXml(doc: EventDoc, options: CourseDataOptions): Course
     lines.push(
       `    <Control type="${IOF_TYPES[control.kind as IofKind]}">`,
       `      <Id>${ids.get(control.id)}</Id>`,
+      ...(toLonLat ? [geoPosition(toLonLat(control.position))] : []),
       `      <MapPosition x="${mm(toMm(x))}" y="${mm(toMm(y))}" />`,
       '    </Control>',
     )

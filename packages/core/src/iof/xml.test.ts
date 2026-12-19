@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { validateXML } from 'xmllint-wasm'
 import { addControl, addCourse, insertCourseControl, updateCourse } from '../course/commands.ts'
 import { type EventDoc, emptyDoc } from '../course/doc.ts'
+import { frameToLonLat, placementFromGeoref } from '../geo/placement.ts'
 import { courseDataXml } from './xml.ts'
 
 // The official IOF XML 3.0 schema, from a pinned commit of the IOF's repository. It has no licence
@@ -79,6 +80,24 @@ describe('courseDataXml', () => {
     // The check itself works: a course with a single stop is refused.
     const one = courseDataXml(event(), options).xml.replace(/(<Course>[\s\S]*?<\/CourseControl>)[\s\S]*?(<\/Course>)/, '$1\n$2')
     expect((await validate(one)).valid).toBe(false)
+  })
+
+  it('gives controls their longitude and latitude when the map is placed, and still validates', { timeout: 60_000 }, async () => {
+    const placement = placementFromGeoref({ epsg: 32632, easting: 563_000, northing: 7_032_000, grivationDeg: 1.76, ocadGridId: null })
+    if (!placement) throw new Error('not placed')
+    const toLonLat = frameToLonLat(placement)
+    const { xml } = courseDataXml(event(), { ...options, toLonLat })
+    const [lng, lat] = toLonLat([300, 400])
+    expect(xml).toMatch(
+      new RegExp(
+        `<Id>31</Id>\\s*<Position lng="${lng.toFixed(7).replace(/0+$/, '')}" lat="${lat.toFixed(7).replace(/0+$/, '')}" />\\s*<MapPosition x="20" y="26.67" />`,
+      ),
+    )
+    expect(all(xml, /<Position (lng)=/g)).toHaveLength(5)
+    const result = await validate(xml)
+    expect(result.errors.map(e => e.message)).toEqual([])
+    // Without a placement there are no positions.
+    expect(courseDataXml(event(), options).xml).not.toContain('<Position ')
   })
 
   it('names the event and the map, with its corners in mm on the map', () => {
