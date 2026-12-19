@@ -175,7 +175,20 @@
       "badYear": "Give a year from 1900 to 2100."
     },
     "versionInUse": "Events use this version. Move them to another version first.",
-    "versionInLibrary": "Courses in the club library use this version: {{courses}}. Delete them from the library first, or keep the version."
+    "versionInLibrary": "Courses in the club library use this version: {{courses}}. Delete them from the library first, or keep the version.",
+    "location": {
+      "heading": "Location",
+      "mapLabel": "Where the map is",
+      "fromFile": "Placed from the OCAD file ({{grid}}).",
+      "byHand_one": "Placed by hand from {{count}} point, {{distance}} m off on average, on {{date}}.",
+      "byHand_other": "Placed by hand from {{count}} points, {{distance}} m off on average, on {{date}}.",
+      "linked": "Placed through the version it is lined up with.",
+      "noneOfPdf": "Not placed yet: PDF maps carry no coordinates.",
+      "noneOfOcad": "Not placed yet: the OCAD file has no coordinates the app can read.",
+      "place": "Place on map",
+      "placeAgain": "Place again",
+      "placeByHand": "Place by hand"
+    }
   },
   "events": {
     "heading": "Events",
@@ -1184,5 +1197,53 @@
       "snapshotTooLarge": "{{course}} is too large for the library.",
       "failed": "{{course}} could not be published."
     }
+  },
+  "basemap": {
+    "legend": "Background map",
+    "topo": "Topo (Kartverket)",
+    "osm": "OpenStreetMap",
+    "contributors": "contributors"
+  },
+  "place": {
+    "breadcrumb": "Breadcrumb",
+    "crumb": "Place on map",
+    "heading": "Place {{name}} on the map",
+    "help": "Click a spot on your map, then the same spot on the background map. Pick spots that are easy to find on both, such as building corners and path crossings, and spread them over the whole map. Three points or more.",
+    "yourMap": "Your map",
+    "background": "Background map",
+    "backgroundLabel": "Background map to click on",
+    "points": "Points",
+    "clickGround": "Point {{number}}: now click the same spot on the background map.",
+    "clickMap": "Point {{number}}: now click the same spot on your map.",
+    "more_one": "Add one more point.",
+    "more_other": "Add {{count}} more points.",
+    "enough": "Enough points. More, spread out, make the fit better.",
+    "point": "Point {{number}}",
+    "waitingGround": "Waiting for the background map",
+    "waitingMap": "Waiting for your map",
+    "off": "{{distance}} m off",
+    "remove": "Remove point {{number}}",
+    "removeShort": "Remove",
+    "rms": "{{distance}} m",
+    "quality": {
+      "good": "Good",
+      "rough": "Rough",
+      "poor": "Check the points"
+    },
+    "rmsHelp": "How far off the points are on average (RMS). Under {{limit}} m is good for a {{scale}} map; a point far off is usually a mis-click.",
+    "scaleOff": "The points say the map is at about {{fitted}}, not {{given}}. Check the points, or the scale the map was uploaded with.",
+    "overlay": "Show your map over the background",
+    "save": "Save placement",
+    "clear": "Start over",
+    "removePlacement": "Remove the placement",
+    "removeConfirm": "Remove this placement? The map goes off the club map unless its file has coordinates.",
+    "search": "Find a place",
+    "searchPlaceholder": "Find a place",
+    "find": "Find",
+    "results": "Places found",
+    "noPlaces": "No places found.",
+    "searchFailed": "The place search did not answer. Try again in a moment.",
+    "searchCredit": "Search by Nominatim, © OpenStreetMap contributors",
+    "cancel": "Cancel"
   }
 }

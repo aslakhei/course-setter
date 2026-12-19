@@ -20,6 +20,7 @@ import { LibraryEntryPage } from './pages/LibraryEntryPage.tsx'
 const MapPage = lazy(() => import('./pages/MapPage.tsx').then(m => ({ default: m.MapPage })))
 const EditorPage = lazy(() => import('./pages/EditorPage.tsx').then(m => ({ default: m.EditorPage })))
 const AlignPage = lazy(() => import('./pages/AlignPage.tsx').then(m => ({ default: m.AlignPage })))
+const PlacePage = lazy(() => import('./pages/PlacePage.tsx').then(m => ({ default: m.PlacePage })))
 
 export function App() {
   const { t } = useTranslation()
@@ -52,6 +53,14 @@ export function App() {
             element={
               <Suspense fallback={<Loading label={t('common.loading')} />}>
                 <AlignPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="maps/:mapId/place/:versionId"
+            element={
+              <Suspense fallback={<Loading label={t('common.loading')} />}>
+                <PlacePage />
               </Suspense>
             }
           />

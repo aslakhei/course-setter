@@ -1,11 +1,14 @@
+import { type LonLat, ownPlacement, placedOutline, versionPlacement } from '@course-setter/core'
 import type { TFunction } from 'i18next'
 import { type FormEvent, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { BaseMap } from '../components/BaseMap.tsx'
 import { VersionStatus, versionLabel } from '../components/MapCard.tsx'
 import { MapViewer } from '../components/MapViewer.tsx'
 import { Button, ErrorMessage, fieldClass, Loading } from '../components/ui.tsx'
 import { ApiError } from '../lib/api.ts'
+import { basemapFor } from '../lib/basemaps.ts'
 import { formatDate } from '../lib/format.ts'
 import {
   type ClubMap,
@@ -19,7 +22,9 @@ import {
   useRenameMap,
   useSetMapDetails,
   useTilesUrl,
+  useVersionLinks,
 } from '../lib/maps.ts'
+import { gridName } from '../lib/places.ts'
 import { useClubContext } from './ClubLayout.tsx'
 import { UploadPanel } from './ClubMapsPage.tsx'
 
@@ -97,6 +102,7 @@ export function MapPage() {
       </div>
       {deleteVersion.isError && <ErrorMessage>{deleteError(deleteVersion.error, t)}</ErrorMessage>}
       {version.data && <Details version={version.data} isAdmin={isAdmin} />}
+      {version.data && <Location version={version.data} isAdmin={isAdmin} />}
       {isAdmin && uploading && (
         <div className="max-w-md">
           <UploadPanel mapId={map.id} onUploaded={() => setUploading(false)} />
@@ -267,6 +273,58 @@ function DetailsForm({ version, onDone }: { version: MapVersionDetail; onDone: (
         </Button>
       </span>
     </form>
+  )
+}
+
+/** Where the version lies on the earth, with a small map; admins place it by hand. */
+function Location({ version, isAdmin }: { version: MapVersionDetail; isAdmin: boolean }) {
+  const { t } = useTranslation()
+  const links = useVersionLinks(version.mapId)
+  if (!links.data || !version.tiles) return null
+  const own = ownPlacement(version)
+  const placement = versionPlacement(links.data, version.id)
+  const outline: LonLat[] = placement ? placedOutline(placement, version.tiles.extent) : []
+  const text = !placement
+    ? t(version.kind === 'pdf' ? 'maps.location.noneOfPdf' : 'maps.location.noneOfOcad')
+    : !own
+      ? t('maps.location.linked')
+      : own.method === 'points'
+        ? t('maps.location.byHand', {
+            count: own.points?.length ?? 0,
+            distance: (own.rms ?? 0).toFixed(1),
+            date: version.placedAt ? formatDate(version.placedAt) : '',
+          })
+        : t('maps.location.fromFile', { grid: gridName(own.epsg) })
+  return (
+    <section aria-labelledby="map-location" className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px]">
+      <h3 id="map-location" className="m-0 text-[13px] font-semibold text-ink">
+        {t('maps.location.heading')}
+      </h3>
+      {placement && (
+        <div className="h-24 w-44 shrink-0">
+          <BaseMap
+            label={t('maps.location.mapLabel')}
+            basemap={basemapFor(outline[0])}
+            view={{ key: version.id, points: outline, maxZoom: 13 }}
+            outlines={[{ id: version.id, name: '', ring: outline, selected: true }]}
+            outlineLabels={false}
+            still
+          />
+        </div>
+      )}
+      <span className={placement ? 'text-body' : 'text-muted'} data-testid="map-location">
+        {text}
+      </span>
+      {isAdmin && version.status === 'ready' && (
+        <Link to={`place/${version.id}`} className="font-semibold">
+          {!placement
+            ? t('maps.location.place')
+            : own?.method === 'points'
+              ? t('maps.location.placeAgain')
+              : t('maps.location.placeByHand')}
+        </Link>
+      )}
+    </section>
   )
 }
 
