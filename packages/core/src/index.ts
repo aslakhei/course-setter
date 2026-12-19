@@ -121,6 +121,21 @@ export {
   SYMBOL_BOX_UNITS,
 } from './descriptions/symbols.ts'
 export { safeFileName } from './files.ts'
+export { crsDefinition, isKnownCrs, type LonLat, utmEpsgFor } from './geo/crs.ts'
+export {
+  fitPlacement,
+  frameToLonLat,
+  lonLatToFrame,
+  MIN_PLACEMENT_POINTS,
+  ownPlacement,
+  type PlacedVersion,
+  type Placement,
+  type PlacementPoint,
+  placedOutline,
+  placementFromGeoref,
+  placementScale,
+  versionPlacement,
+} from './geo/placement.ts'
 export { type CourseData, type CourseDataOptions, courseDataXml } from './iof/xml.ts'
 export {
   type ComposedLayout,
