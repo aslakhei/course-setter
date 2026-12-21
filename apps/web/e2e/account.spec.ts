@@ -24,7 +24,7 @@ test('download my data, delete a club, and delete my account', async ({ browser 
   await admin.from('club_members').insert({ club_id: clubId, user_id: mo.id, role: 'member' })
 
   // Your account, from the account menu.
-  await page.getByRole('button', { name: /^Account:/ }).click()
+  await page.getByRole('button', { name: /account: /i }).click()
   await page.getByRole('link', { name: 'Your account' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Your account' })).toBeVisible()
 

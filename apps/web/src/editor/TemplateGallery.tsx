@@ -160,7 +160,8 @@ export function TemplateGallery({
         </Button>
       </div>
       <p className="m-0 text-[13px] text-body">{t(`templates.help.${tab}`)}</p>
-      <div className="flex min-h-0 flex-wrap gap-4">
+      {/* Scrolls inside the window, so the cards never run under the save form below. -m-1 p-1: room for focus rings. */}
+      <div className="-m-1 flex min-h-0 flex-wrap gap-4 overflow-y-auto p-1">
         {pages.length === 0 ? (
           <p className="m-0 flex-[999_1_360px] text-[13px] text-muted">{t(`templates.empty.${tab}`)}</p>
         ) : (

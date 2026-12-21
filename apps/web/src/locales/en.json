@@ -45,6 +45,7 @@
     "signOut": "Sign out",
     "signInPrompt": "Sign in with your Google account to see your clubs.",
     "accountMenu": "Account: {{name}}",
+    "accountMenuInitials": "{{initials}}, account: {{name}}",
     "howItWorks": "How it works",
     "about": "A club’s admins upload its OCAD or PDF maps once. Members then set courses with control descriptions in the browser and print them as PDFs for the training, or send them to Livelox."
   },
