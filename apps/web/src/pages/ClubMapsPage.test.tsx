@@ -12,6 +12,8 @@ vi.mock('../lib/maps.ts', async importOriginal => ({
   useUploadMap: vi.fn(),
   // The round picture of the map: not loaded here.
   useMapThumbnail: vi.fn(() => ({ data: undefined })),
+  // Where the maps lie: only the map view uses it (tested end to end).
+  useClubPlacements: vi.fn(() => ({ data: undefined })),
 }))
 
 const version = (extra: Partial<maps.MapVersionSummary>): maps.MapVersionSummary => ({

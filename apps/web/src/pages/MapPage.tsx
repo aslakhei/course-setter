@@ -315,6 +315,11 @@ function Location({ version, isAdmin }: { version: MapVersionDetail; isAdmin: bo
       <span className={placement ? 'text-body' : 'text-muted'} data-testid="map-location">
         {text}
       </span>
+      {placement && (
+        <Link to={`..?view=map&map=${version.mapId}`} relative="path" className="font-semibold">
+          {t('maps.location.showOnClubMap')}
+        </Link>
+      )}
       {isAdmin && version.status === 'ready' && (
         <Link to={`place/${version.id}`} className="font-semibold">
           {!placement

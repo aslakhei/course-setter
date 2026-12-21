@@ -1,34 +1,76 @@
 import { type FormEvent, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router'
 import { MapIcon } from '../components/icons.tsx'
 import { MapCard } from '../components/MapCard.tsx'
+import { MapsOverview } from '../components/MapsOverview.tsx'
 import { Button, EmptyState, ErrorMessage, fieldClass, fileInputClass, Loading, Panel, SectionHeading } from '../components/ui.tsx'
 import { formatBytes } from '../lib/format.ts'
-import { COMMON_SCALES, kindOf, MAX_UPLOAD_BYTES, nameFromFile, useMaps, useUploadMap } from '../lib/maps.ts'
+import { COMMON_SCALES, kindOf, MAX_UPLOAD_BYTES, nameFromFile, useClubPlacements, useMaps, useUploadMap } from '../lib/maps.ts'
 import { useClubContext } from './ClubLayout.tsx'
 
 export function ClubMapsPage() {
   const { isAdmin } = useClubContext()
+  // List or map, and the map picked on the map: in the address, so a link can open the map view on a map.
+  const [params, setParams] = useSearchParams()
+  const onMap = params.get('view') === 'map'
   return (
     <main className="mx-auto flex max-w-[1200px] flex-wrap items-start gap-7 px-5 pt-7 pb-10">
-      <MapsList />
+      <MapsList
+        onMap={onMap}
+        selected={params.get('map')}
+        show={(map, picked = null) => setParams(map ? { view: 'map', ...(picked ? { map: picked } : {}) } : {}, { replace: true })}
+      />
       {isAdmin && <UploadPanel />}
     </main>
   )
 }
 
-function MapsList() {
+function MapsList({
+  onMap,
+  selected,
+  show,
+}: {
+  onMap: boolean
+  selected: string | null
+  show: (onMap: boolean, picked?: string | null) => void
+}) {
   const { t } = useTranslation()
   const { club, isAdmin } = useClubContext()
   const maps = useMaps(club.id)
+  const places = useClubPlacements(club.id)
 
   return (
-    <section aria-labelledby="maps-heading" className="flex min-w-0 flex-[999_1_560px] flex-col gap-3.5">
-      <SectionHeading id="maps-heading" title={t('maps.heading')} {...(maps.data ? { count: maps.data.length } : {})} />
-      {maps.isError ? (
+    <section aria-labelledby="maps-heading" className={`flex min-w-0 flex-col gap-3.5 ${onMap ? 'flex-[1_1_100%]' : 'flex-[999_1_560px]'}`}>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <SectionHeading id="maps-heading" title={t('maps.heading')} {...(maps.data ? { count: maps.data.length } : {})} />
+        {maps.data && maps.data.length > 0 && (
+          <fieldset className="m-0 flex gap-0.5 rounded-lg border-0 bg-subtle p-0.5">
+            <legend className="sr-only">{t('maps.overview.showAs')}</legend>
+            {([false, true] as const).map(map => (
+              <button
+                key={String(map)}
+                type="button"
+                aria-pressed={onMap === map}
+                onClick={() => show(map)}
+                className={`h-8 rounded-md px-3 text-[13px] font-bold ${onMap === map ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'}`}
+              >
+                {map ? t('maps.overview.asMap') : t('maps.overview.asList')}
+              </button>
+            ))}
+          </fieldset>
+        )}
+      </div>
+      {maps.isError || (onMap && places.isError) ? (
         <ErrorMessage>{t('common.error')}</ErrorMessage>
       ) : maps.data === undefined ? (
         <Loading label={t('common.loading')} />
+      ) : onMap && maps.data.length > 0 ? (
+        places.data ? (
+          <MapsOverview maps={maps.data} places={places.data} isAdmin={isAdmin} selected={selected} onSelect={id => show(true, id)} />
+        ) : (
+          <Loading label={t('common.loading')} />
+        )
       ) : maps.data.length === 0 ? (
         <div className="rounded-xl border border-line bg-surface">
           <EmptyState

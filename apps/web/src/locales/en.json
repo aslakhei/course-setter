@@ -187,7 +187,25 @@
       "noneOfOcad": "Not placed yet: the OCAD file has no coordinates the app can read.",
       "place": "Place on map",
       "placeAgain": "Place again",
-      "placeByHand": "Place by hand"
+      "placeByHand": "Place by hand",
+      "showOnClubMap": "Show on club map"
+    },
+    "overview": {
+      "showAs": "Show maps as",
+      "asList": "List",
+      "asMap": "Map",
+      "mapLabel_one": "The club’s {{count}} placed map on a background map",
+      "mapLabel_other": "The club’s {{count}} placed maps on a background map",
+      "fromFile": "Placed from the OCAD file ({{grid}})",
+      "byHand": "Placed by hand",
+      "open": "Open {{name}}",
+      "close": "Close",
+      "placed": "On the map",
+      "nonePlaced": "No maps on the map yet.",
+      "placedHelp": "Click a name to show it, or an outline to pick it.",
+      "unplaced": "Not placed yet",
+      "unplacedHelp": "An admin can place these by matching a few points on the background map.",
+      "unplacedHelpAdmin": "OCAD maps with coordinates go on the map by themselves. Place the others by matching a few points."
     }
   },
   "events": {

@@ -52,7 +52,7 @@ const outlineStyle = (name: string, selected: boolean, labels: boolean) =>
     text: labels
       ? new Text({
           text: name,
-          font: '700 13px sans-serif',
+          font: '700 13px "Manrope Variable", ui-sans-serif, system-ui, sans-serif',
           fill: new Fill({ color: MAP_OUTLINE }),
           backgroundFill: new Fill({ color: WHITE }),
           backgroundStroke: new Stroke({ color: MAP_OUTLINE, width: selected ? 2 : 1 }),
