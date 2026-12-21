@@ -2,7 +2,7 @@
 // property), so the test only runs where the files exist. The .ppen file gives control positions in
 // map paper mm (as OCAD's paper coordinates, y up) and the course order; Purple Pen's IOF XML 3.0
 // export of the same event gives its leg and course lengths.
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { courseDataXml } from '../iof/xml.ts'
@@ -13,6 +13,10 @@ import { courseLength, legLengths } from './length.ts'
 const dir = fileURLToPath(new URL('../../../../spikes/maps/', import.meta.url))
 const ppenFile = existsSync(dir) ? readdirSync(dir).find((f: string) => f.endsWith('.ppen')) : undefined
 const xmlFile = ppenFile && readdirSync(dir).find((f: string) => f === ppenFile.replace(/\.ppen$/, '.xml'))
+// The export has to be made after the last change to the event, or the two can't match.
+const stale = Boolean(ppenFile && xmlFile && statSync(`${dir}${xmlFile}`).mtimeMs < statSync(`${dir}${ppenFile}`).mtimeMs)
+if (stale) console.warn(`Purple Pen comparison skipped: ${xmlFile} is older than ${ppenFile}; export IOF XML from Purple Pen again`)
+const skip = !ppenFile || !xmlFile || stale
 
 const attr = (tag: string, name: string) => new RegExp(`${name}="([^"]*)"`).exec(tag)?.[1]
 
@@ -20,10 +24,16 @@ const attr = (tag: string, name: string) => new RegExp(`${name}="([^"]*)"`).exec
 function fromPurplePen(xml: string): { doc: EventDoc; courseNames: Map<string, string> } {
   const scale = Number(attr(/<map [^>]*>/.exec(xml)?.[0] ?? '', 'scale'))
   let doc = emptyDoc(scale)
-  for (const [, id, kind, body] of xml.matchAll(/<control id="(\d+)" kind="(\w+)">([\s\S]*?)<\/control>/g)) {
+  for (const [, id, kind, body] of xml.matchAll(/<control id="(\d+)" kind="([\w-]+)"[^>]*>([\s\S]*?)<\/control>/g)) {
     const location = /<location [^>]*\/>/.exec(body ?? '')?.[0] ?? ''
     const position: [number, number] = [(Number(attr(location, 'x')) * scale) / 1000, (Number(attr(location, 'y')) * scale) / 1000]
-    const ourKind = kind === 'start' ? 'start' : kind === 'finish' ? 'finish' : kind === 'crossing-point' ? 'crossingPoint' : 'control'
+    const kinds: Record<string, 'start' | 'finish' | 'crossingPoint' | 'mapIssue'> = {
+      start: 'start',
+      finish: 'finish',
+      'crossing-point': 'crossingPoint',
+      'map-issue': 'mapIssue',
+    }
+    const ourKind = kinds[kind ?? ''] ?? 'control'
     const code = /<code>(\d+)<\/code>/.exec(body ?? '')?.[1]
     doc = addControl(doc, { id: `c${id}`, kind: ourKind, position, ...(code ? { code: Number(code) } : {}) })
   }
@@ -45,7 +55,7 @@ function fromPurplePen(xml: string): { doc: EventDoc; courseNames: Map<string, s
   return { doc, courseNames }
 }
 
-describe.skipIf(!ppenFile || !xmlFile)('lengths against Purple Pen', () => {
+describe.skipIf(skip)('lengths against Purple Pen', () => {
   it('match Purple Pen leg by leg and in total', () => {
     const { doc, courseNames } = fromPurplePen(readFileSync(`${dir}${ppenFile}`, 'utf8'))
     const iof = readFileSync(`${dir}${xmlFile}`, 'utf8')
@@ -57,7 +67,10 @@ describe.skipIf(!ppenFile || !xmlFile)('lengths against Purple Pen', () => {
     expect(courses.length).toBeGreaterThan(0)
     for (const pp of courses) {
       const course = courseById(doc, courseNames.get(pp.name) ?? '')
-      const ours = legLengths(doc, course)
+      // Purple Pen's legs start at the start: the way from a map issue point to it is not a leg.
+      const ours = legLengths(doc, course).slice(
+        course.controls[0] && doc.controls.find(c => c.id === course.controls[0])?.kind === 'mapIssue' ? 1 : 0,
+      )
       // Purple Pen states legs in whole metres.
       expect(ours).toHaveLength(pp.legs.length)
       for (const [i, leg] of ours.entries()) expect(Math.abs(leg - (pp.legs[i] ?? 0))).toBeLessThanOrEqual(0.5 + 1e-6)
@@ -69,7 +82,7 @@ describe.skipIf(!ppenFile || !xmlFile)('lengths against Purple Pen', () => {
   })
 })
 
-describe.skipIf(!ppenFile || !xmlFile)('IOF XML against Purple Pen', () => {
+describe.skipIf(skip)('IOF XML against Purple Pen', () => {
   it('lists the same controls at the same map positions, and the same courses, stops and legs', () => {
     const { doc } = fromPurplePen(readFileSync(`${dir}${ppenFile}`, 'utf8'))
     const theirs = readFileSync(`${dir}${xmlFile}`, 'utf8')

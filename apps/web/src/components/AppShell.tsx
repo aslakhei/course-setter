@@ -7,7 +7,7 @@ import { THEME_CHOICES, useTheme } from '../lib/theme.ts'
 import { SignedOutPage } from '../pages/SignedOutPage.tsx'
 import { BrandMark } from './BrandMark.tsx'
 import { Menu, menuItemClass } from './Menu.tsx'
-import { Avatar, Button, Loading } from './ui.tsx'
+import { Avatar, Button, initials, Loading } from './ui.tsx'
 
 function Chevron() {
   return (
@@ -47,7 +47,8 @@ export function AppShell() {
             {t('nav.help')}
           </Link>
           <Menu
-            label={t('auth.accountMenu', { name })}
+            // Without a photo the button shows the initials: the name says them too, so they can be said to select it.
+            label={avatarUrl ? t('auth.accountMenu', { name }) : t('auth.accountMenuInitials', { name, initials: initials(name) })}
             align="end"
             buttonClassName="rounded-full"
             button={<Avatar name={name} url={avatarUrl} seed={user.id} size={32} />}

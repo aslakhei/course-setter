@@ -110,5 +110,17 @@ select pg_temp.sign_in(1);
 select lives_ok($$ select public.request_export(pg_temp.event(), array['A']) $$, 'an hour later it is fine again');
 reset role;
 
+-- Deleting the event takes its exports with it and queues their files for removal (Storage refuses SQL deletes).
+select pg_temp.sign_in(1);
+select lives_ok($$ delete from public.events where id = pg_temp.event() $$, 'the admin deletes the event');
+reset role;
+select is_empty($$ select 1 from public.exports where event_id = pg_temp.event() $$, 'its exports are gone');
+select results_eq(
+  $$ select payload -> 'files' from public.jobs where type = 'delete_files' and payload::text like '%' || pg_temp.event() || '%' $$,
+  $$ values (jsonb_build_array(jsonb_build_object('bucket', 'exports',
+       'name', current_setting('test.club') || '/' || pg_temp.event() || '/' || current_setting('test.export') || '/Tuesday.zip'))) $$,
+  'one job removes the file of the export that had one'
+);
+
 select * from finish();
 rollback;

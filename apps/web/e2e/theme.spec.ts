@@ -19,7 +19,7 @@ const background = (locator: Locator) => locator.evaluate(el => getComputedStyle
 const pageBackground = (page: Page) => background(page.locator('html'))
 
 async function chooseTheme(page: Page, name: 'System' | 'Light' | 'Dark') {
-  await page.getByRole('button', { name: /^Account:/ }).click()
+  await page.getByRole('button', { name: /account: /i }).click()
   await page.getByRole('group', { name: 'Theme' }).getByRole('button', { name, exact: true }).click()
   await page.keyboard.press('Escape')
 }
@@ -42,7 +42,7 @@ test('the theme follows the system until one is chosen in the account menu, and 
   await page.reload()
   await expect(page.getByRole('heading').first()).toBeVisible()
   expect(await pageBackground(page)).toBe(LIGHT_CANVAS)
-  await page.getByRole('button', { name: /^Account:/ }).click()
+  await page.getByRole('button', { name: /account: /i }).click()
   await expect(page.getByRole('group', { name: 'Theme' }).getByRole('button', { name: 'Light', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
