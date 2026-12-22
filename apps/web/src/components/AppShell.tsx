@@ -33,6 +33,7 @@ export function AppShell() {
 
   return (
     <div className="min-h-screen">
+      {/* 54 px and the border: the editor (EditorPage) takes the rest of the window. */}
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex h-[54px] max-w-[1200px] items-center gap-3.5 px-5">
           <Link to="/" className="flex items-center gap-2 text-base font-extrabold tracking-[-0.01em] text-ink no-underline hover:text-ink">

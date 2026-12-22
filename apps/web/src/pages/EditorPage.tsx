@@ -83,7 +83,7 @@ import { PageTexts } from '../editor/PageTexts.tsx'
 import { type LayoutEditing, PrintMap } from '../editor/PrintMap.tsx'
 import { PrintBar, PrintPanel } from '../editor/PrintView.tsx'
 import { ShortcutsDialog } from '../editor/ShortcutsDialog.tsx'
-import { type Command, commandFor, type ViewCommand, withKeys } from '../editor/shortcuts.ts'
+import { ariaKeysOf, type Command, commandFor, type ViewCommand, withKeys } from '../editor/shortcuts.ts'
 import { useSpacePan } from '../editor/spacePan.ts'
 import {
   addBend,
@@ -260,6 +260,8 @@ function Editor({
   const [viewRequest, setViewRequest] = useState<ViewRequest | null>(null)
   const requestView = (view: ViewCommand) => setViewRequest(old => ({ id: (old?.id ?? 0) + 1, view }))
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  // Full screen: only the map and the bar above it, in the browser's full screen where it allows.
+  const [fullScreen, setFullScreen] = useState(false)
   useSpacePan()
   // The last tool used to place something, for P (as in OCAD); a control until one is used.
   const lastTool = useRef<Tool>('control')
@@ -444,8 +446,29 @@ function Editor({
       // Print and Layout need a page, as the mode switch does.
       if (command.mode !== shownMode && (command.mode === 'courses' || printCourse)) setMode(command.mode)
     } else if (command.kind === 'view') requestView(command.view)
+    else if (command.kind === 'fullScreen') toggleFullScreen()
     else setShortcutsOpen(true)
   }
+  const toggleFullScreen = () => {
+    setFullScreen(!fullScreen)
+    if (fullScreen) {
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+    } else document.documentElement.requestFullscreen?.().catch(() => {})
+  }
+  // Leaving the browser's full screen (Esc) leaves the editor's too.
+  useEffect(() => {
+    if (!fullScreen) return
+    const onChange = () => !document.fullscreenElement && setFullScreen(false)
+    document.addEventListener('fullscreenchange', onChange)
+    return () => document.removeEventListener('fullscreenchange', onChange)
+  }, [fullScreen])
+  // And leaving the editor leaves the browser's full screen.
+  useEffect(
+    () => () => {
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+    },
+    [],
+  )
   /** Ctrl+click on a control: out of the shown course (if it is in it). */
   const removeFromCourse = (controlId: string) => {
     if (!course || lockedId(controlId)) return
@@ -761,9 +784,10 @@ function Editor({
   }
 
   return (
-    <div className="flex h-[calc(100vh-3rem)] flex-col">
+    // The whole window below the top bar (AppShell: 54 px and its border), so the map ends at the bottom of the screen.
+    <div className={`flex flex-col ${fullScreen ? 'fixed inset-0 z-40 bg-surface' : 'h-[calc(100dvh-55px)]'}`}>
       <header className="flex flex-col bg-surface">
-        <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line-soft px-4 py-1.5">
+        <div hidden={fullScreen} className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line-soft px-4 py-1.5">
           <Link to={`/clubs/${event.clubId}/events`} className="text-[13px]">
             {t('events.heading')}
           </Link>
@@ -786,6 +810,14 @@ function Editor({
           <SaveState status={autosave.status} savedAt={autosave.savedAt} />
           <LevelSwitch level={level} onLevel={onLevel} failed={levelFailed} />
           <Button
+            aria-label={t('editor.fullScreen.enter')}
+            title={withKeys(t('editor.fullScreen.enter'), 'fullScreen')}
+            aria-keyshortcuts={ariaKeysOf('fullScreen')}
+            onClick={toggleFullScreen}
+          >
+            <FullScreenIcon exit={false} />
+          </Button>
+          <Button
             aria-label={t('shortcuts.open')}
             title={withKeys(t('shortcuts.open'), 'help')}
             aria-keyshortcuts="?"
@@ -795,67 +827,81 @@ function Editor({
           </Button>
           <Button onClick={() => setAccessOpen(true)}>{t('editor.invite')}</Button>
         </div>
-        {layoutMode && simple ? (
-          <SimpleLayoutBar undo={undo} />
-        ) : layoutMode ? (
-          <LayoutBar
-            doc={doc}
-            course={printCourse}
-            settings={printSettings}
-            clubId={event.clubId}
-            eventId={event.id}
-            onEdit={next => edit(next)}
-            onAdded={id => {
-              selectLayout(id)
-              setLayoutTab('properties')
-            }}
-            penActive={pen !== null}
-            onStartPen={() => {
-              setPen({ on: 'map', nodes: [] })
-              setLayoutSelected([])
-              setLayoutTab('properties')
-            }}
-            undo={undo}
-          />
-        ) : printing ? (
-          <PrintBar
-            onFit={() => edit(fitCourse(doc, printCourse.id, event.name, appliesTo, mapCentre))}
-            onReset={() => changeCoursePrint(defaultPage(doc, mapCentre))}
-            canReset={doc.print !== undefined}
-            appliesTo={appliesTo}
-            own={own}
-            onUseShared={() => {
-              const { paper, orientation, center, margin, printScale, descriptionCellSize } = sharedPrintOf(doc, mapCentre)
-              const cells = { descriptionCellSize: descriptionCellSize ?? DEFAULT_CELL_SIZE }
-              edit(
-                changePrint(
-                  doc,
-                  printCourse.id,
-                  event.name,
-                  { paper, orientation, center, margin, printScale, ...cells },
-                  'course',
-                  mapCentre,
-                ),
-              )
-            }}
-            onWholePage={() => requestView('fit')}
-            undo={undo}
-          />
-        ) : (
-          <Toolbar
-            standard={doc.standard}
-            simple={simple}
-            tool={state.tool}
-            onTool={tool => dispatch({ type: 'tool', tool })}
-            canUndo={state.history.past.length > 0}
-            canRedo={state.history.future.length > 0}
-            onUndo={() => dispatch({ type: 'undo' })}
-            onRedo={() => dispatch({ type: 'redo' })}
-            hint={hint}
-          />
-        )}
+        <div className="flex">
+          <div className="min-w-0 grow">
+            {layoutMode && simple ? (
+              <SimpleLayoutBar undo={undo} />
+            ) : layoutMode ? (
+              <LayoutBar
+                doc={doc}
+                course={printCourse}
+                settings={printSettings}
+                clubId={event.clubId}
+                eventId={event.id}
+                onEdit={next => edit(next)}
+                onAdded={id => {
+                  selectLayout(id)
+                  setLayoutTab('properties')
+                }}
+                penActive={pen !== null}
+                onStartPen={() => {
+                  setPen({ on: 'map', nodes: [] })
+                  setLayoutSelected([])
+                  setLayoutTab('properties')
+                }}
+                undo={undo}
+              />
+            ) : printing ? (
+              <PrintBar
+                onFit={() => edit(fitCourse(doc, printCourse.id, event.name, appliesTo, mapCentre))}
+                onReset={() => changeCoursePrint(defaultPage(doc, mapCentre))}
+                canReset={doc.print !== undefined}
+                appliesTo={appliesTo}
+                own={own}
+                onUseShared={() => {
+                  const { paper, orientation, center, margin, printScale, descriptionCellSize } = sharedPrintOf(doc, mapCentre)
+                  const cells = { descriptionCellSize: descriptionCellSize ?? DEFAULT_CELL_SIZE }
+                  edit(
+                    changePrint(
+                      doc,
+                      printCourse.id,
+                      event.name,
+                      { paper, orientation, center, margin, printScale, ...cells },
+                      'course',
+                      mapCentre,
+                    ),
+                  )
+                }}
+                onWholePage={() => requestView('fit')}
+                undo={undo}
+              />
+            ) : (
+              <Toolbar
+                standard={doc.standard}
+                simple={simple}
+                tool={state.tool}
+                onTool={tool => dispatch({ type: 'tool', tool })}
+                canUndo={state.history.past.length > 0}
+                canRedo={state.history.future.length > 0}
+                onUndo={() => dispatch({ type: 'undo' })}
+                onRedo={() => dispatch({ type: 'redo' })}
+                hint={hint}
+              />
+            )}
+          </div>
+          {fullScreen && (
+            <div className="flex items-center border-t border-line-soft bg-surface pr-3">
+              <Button size="sm" title={withKeys(t('editor.fullScreen.exit'), 'fullScreen')} onClick={toggleFullScreen}>
+                <FullScreenIcon exit />
+                {t('editor.fullScreen.exit')}
+              </Button>
+            </div>
+          )}
+        </div>
       </header>
-      <div className="flex min-h-0 grow flex-wrap border-t border-line">
+      {/* One row from tablet width up: wrapping would let a long panel make the row, and the map, taller than the
+          window; this way the panel scrolls inside. Narrower, the panel goes below the map. */}
+      <div className="flex min-h-0 grow flex-wrap border-t border-line md:flex-nowrap">
         <main className="relative min-h-[360px] min-w-0 flex-[999_1_560px]">
           {printing ? (
             <PrintMap
@@ -906,7 +952,7 @@ function Editor({
             />
           )}
         </main>
-        <EditorPanel mode={shownMode} onMode={setMode} canPrint={printCourse !== null}>
+        <EditorPanel mode={shownMode} onMode={setMode} canPrint={printCourse !== null} hidden={fullScreen}>
           {layoutMode && shownPage && simple ? (
             <SimpleLayoutPanel
               picker={picker}
@@ -1074,5 +1120,23 @@ function SaveState({ status, savedAt }: { status: SaveStatus; savedAt: Date | nu
     >
       {text}
     </span>
+  )
+}
+
+/** Corners pointing out (full screen) or in (back). */
+function FullScreenIcon({ exit }: { exit: boolean }) {
+  return (
+    <svg
+      width="15"
+      height="15"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      aria-hidden="true"
+    >
+      {exit ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" /> : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}
+    </svg>
   )
 }

@@ -138,3 +138,67 @@ test('keyboard shortcuts: tools, last tool, Ctrl+click, zoom, Space+drag, modes 
   await list.getByRole('button', { name: 'Close' }).click()
   await expect(list).toHaveCount(0)
 })
+
+test('the editor fills the window, and full screen shows only the map and the bar above it', async ({ browser }) => {
+  test.setTimeout(120_000)
+  const ada = await createUser('Ada Admin')
+  users.push(ada)
+  const { clubId, mapVersionId } = await clubWithPdfMap(ada, `E2E full ${randomUUID().slice(0, 8)}`, pdfMap(420, 297), 15000)
+  clubs.push(clubId)
+  // A course long enough that its list of controls is taller than the window.
+  const controls = Array.from({ length: 30 }, (_, i) => ({
+    id: `c${i}`,
+    kind: 'control' as const,
+    code: 31 + i,
+    position: [500 + i * 150, 1000 + (i % 5) * 400] as [number, number],
+  }))
+  const doc: EventDoc = {
+    schemaVersion: 1,
+    standard: 'isom',
+    controls,
+    courses: [{ id: 'K', name: 'Long', controls: controls.map(c => c.id), printScale: 15000, bends: {}, numberPositions: {} }],
+    specials: [],
+  }
+  const created = await admin
+    .from('events')
+    .insert({ club_id: clubId, name: 'Night', map_version_id: mapVersionId, doc, created_by: ada.id })
+    .select('id')
+    .single()
+  if (created.error) throw created.error
+  await admin.from('event_revisions').insert({ event_id: created.data.id, revision: 1, doc })
+
+  const page = await pageFor(browser, ada)
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await page.goto(`/clubs/${clubId}/events/${created.data.id}`)
+  const map = page.getByTestId('editor-map')
+  await expect(map).toBeVisible()
+  const panel = page.getByRole('complementary', { name: 'Courses' })
+  // The page does not scroll: the map ends at the bottom of the window, the panel scrolls inside.
+  const fits = () => page.evaluate(() => document.documentElement.scrollHeight === window.innerHeight)
+  expect(await fits()).toBe(true)
+  expect(Math.round((await map.boundingBox())?.height ?? 0) + Math.round((await map.boundingBox())?.y ?? 0)).toBe(768)
+
+  // The button (or \) gives the map the whole window: no top bar, no event row, no panel; the tool bar stays.
+  const enter = page.getByRole('button', { name: 'Full screen' })
+  await expect(enter).toHaveAttribute('title', 'Full screen (\\)')
+  await enter.click()
+  await expect(panel).toBeHidden()
+  await expect(page.getByRole('heading', { level: 1, name: 'Night' })).toBeHidden()
+  await expect(tool(page, 'Control')).toBeVisible()
+  const box = await map.boundingBox()
+  expect(Math.round(box?.width ?? 0)).toBe(1366)
+  expect(Math.round((box?.y ?? 0) + (box?.height ?? 0))).toBe(768)
+  expect(box?.y).toBeLessThan(60)
+  expect(await fits()).toBe(true)
+  await page.getByRole('button', { name: 'Exit full screen' }).click()
+  await expect(panel).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Night' })).toBeVisible()
+
+  await page.keyboard.press('2')
+  await expect(page).toHaveURL(/mode=print/)
+  await page.keyboard.press('\\')
+  await expect(page.getByRole('complementary', { name: 'Print' })).toBeHidden()
+  await expect(page.getByRole('button', { name: 'Exit full screen' })).toBeVisible()
+  await page.keyboard.press('\\')
+  await expect(page.getByRole('complementary', { name: 'Print' })).toBeVisible()
+})

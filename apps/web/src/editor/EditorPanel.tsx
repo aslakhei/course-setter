@@ -50,17 +50,21 @@ export function EditorPanel({
   mode,
   onMode,
   canPrint,
+  hidden = false,
   children,
 }: {
   mode: Mode
   onMode: (mode: Mode) => void
   /** Whether there is a page to print (a course, or controls). */
   canPrint: boolean
+  /** Hidden in full screen; kept, so its tabs and fields stay as they were. */
+  hidden?: boolean
   children: ReactNode
 }) {
   const { t } = useTranslation()
   return (
     <aside
+      hidden={hidden}
       aria-label={t(`editor.mode.${mode}`)}
       className="flex min-h-0 flex-[1_1_320px] flex-col border-l border-line bg-surface md:max-w-[340px]"
     >
