@@ -37,6 +37,7 @@
     "zoomOut": "Zoom out",
     "fit": "The whole map, or the whole page in Print and Layout",
     "pan": "Move the map, also with a tool chosen or over the page",
+    "fullScreen": "Full screen: only the map and the bar above it (again to leave)",
     "help": "This list",
     "typing": "Keys without Ctrl do nothing while you type in a field."
   },
@@ -407,6 +408,10 @@
       "conflict": "Not saved"
     },
     "invite": "Invite",
+    "fullScreen": {
+      "enter": "Full screen",
+      "exit": "Exit full screen"
+    },
     "course": "Course",
     "allControls": "All controls ({{count}})",
     "courseOption": "{{name}} · {{length}}",

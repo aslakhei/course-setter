@@ -34,6 +34,7 @@ describe('shortcuts', () => {
     expect(commandFor(press('+'), 'print')).toEqual({ kind: 'view', view: 'in' })
     expect(commandFor(press('Home'), 'courses')).toEqual({ kind: 'view', view: 'fit' })
     expect(commandFor(press('?'), 'layout')).toEqual({ kind: 'help' })
+    expect(commandFor(press('\\'), 'print')).toEqual({ kind: 'fullScreen' })
     // Keys handled where they act are not commands.
     expect(commandFor(press('Delete'), 'courses')).toBeNull()
     expect(commandFor(press('Escape'), 'courses')).toBeNull()

@@ -15,6 +15,7 @@ export type Command =
   | { kind: 'mode'; mode: Mode }
   | { kind: 'view'; view: ViewCommand }
   | { kind: 'help' }
+  | { kind: 'fullScreen' }
 
 export const SHORTCUT_GROUPS = ['tools', 'edit', 'view', 'modes'] as const
 export type ShortcutGroup = (typeof SHORTCUT_GROUPS)[number]
@@ -96,6 +97,15 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: 'zoomOut', keys: '−', match: ['-'], modes: ALL, group: 'view', command: { kind: 'view', view: 'out' }, label: 'shortcuts.zoomOut' },
   { id: 'fit', keys: 'Home', match: ['Home'], modes: ALL, group: 'view', command: { kind: 'view', view: 'fit' }, label: 'shortcuts.fit' },
   { id: 'pan', keys: 'Space+drag', modes: ALL, group: 'view', label: 'shortcuts.pan' },
+  {
+    id: 'fullScreen',
+    keys: '\\',
+    match: ['\\'],
+    modes: ALL,
+    group: 'view',
+    command: { kind: 'fullScreen' },
+    label: 'shortcuts.fullScreen',
+  },
 
   mode('courses', '1'),
   mode('print', '2'),
